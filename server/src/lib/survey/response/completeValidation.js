@@ -7,9 +7,9 @@
  * Termination is not re-run.
  */
 import { extractResponseEmail, findEmailQuestion } from './dncCheck.js'
-import { visibleQuestionIds } from '../../../../src/utils/survey/engines/itemVisibility.js'
-import { buildVisiblePages } from '../../../../src/utils/survey/engines/visibilityEngine.js'
-import { simulateRespondentPath } from '../../../../src/utils/survey/engines/progressEngine.js'
+import { visibleQuestionIds } from '../../../../../src/utils/survey/engines/itemVisibility.js'
+import { buildVisiblePages } from '../../../../../src/utils/survey/engines/visibilityEngine.js'
+import { simulateRespondentPath } from '../../../../../src/utils/survey/engines/progressEngine.js'
 
 export function isAnswerEmpty(answer) {
   if (answer === null || answer === undefined || answer === '') return true

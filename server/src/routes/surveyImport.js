@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import multipart from '@fastify/multipart'
 import { surveyScope } from '../lib/auth/authz.js'
-import { assertSurveyImportAllowed } from '../lib/survey/assertSurveyImport.js'
+import { assertSurveyImportAllowed } from '../lib/survey/import/assertSurveyImport.js'
 import { parseTextOutline } from '../../../shared/surveyImport/parseTextOutline.js'
 import { parseWorkbookBuffer } from '../lib/survey/import/parseWorkbook.js'
 import { runImport } from '../lib/survey/import/importEngine.js'

@@ -52,7 +52,7 @@ jobs:
         run: |
           docker run --rm --entrypoint node rescopesurveys-api:ci \
             --input-type=module \
-            -e "import('./src/lib/survey/completeValidation.js').then(() => console.log('completeValidation ok'))"
+            -e "import('./src/lib/survey/response/completeValidation.js').then(() => console.log('completeValidation ok'))"
 
       - name: Build web image
         run: docker build --build-arg VITE_USE_API=true --build-arg VITE_PANEL_URL=https://panel.rescopesurveys.com -t rescopesurveys-web:ci .

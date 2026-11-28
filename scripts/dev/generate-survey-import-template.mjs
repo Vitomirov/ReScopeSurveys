@@ -20,7 +20,7 @@ writeFileSync(txtPath, TEXT_OUTLINE_SAMPLE, 'utf8')
 const wb = XLSX.utils.book_new()
 
 const readme = [
-  { topic: 'Sheets', detail: 'Required: Survey, Items, Options. Optional: Logic, Matrix. Reference: QuestionTypes, Authoring, README.' },
+  { topic: 'Sheets', detail: 'Required: Survey, Items, Options. Optional: Logic, Matrix, Cascade. Reference: QuestionTypes, Authoring, README.' },
   { topic: 'How to use', detail: 'Fill sheets → save .xlsx → Dashboard → Import. Survey lands as pending; QA in builder before Draft/Live.' },
   { topic: 'Codes', detail: 'Stable unique codes (Q1, Q1_O1, PB1, Q8_R1). Letter first; letters, numbers, underscore.' },
   { topic: 'Screenout (simple)', detail: 'Options.terminates=Y — fires when that option is selected (any multi-select hit).' },
@@ -39,7 +39,7 @@ const authoring = [
   { rule: 'fingerprinting=Y for online/panel; leave N for CAPI / moderated.', when: 'Fraud / duplicate control' },
   { rule: 'navigationLockAllPagesSeconds only when quality brief requires dwell time; else leave blank.', when: 'Forced stay' },
   { rule: 'onePerPage=Y for screeners; consider N for short attitudinal batteries on one page.', when: 'Page layout' },
-  { rule: 'Matrix sheet for importance grids; Tier B types import as stubs — finish in builder.', when: 'Ratings / advanced types' },
+  { rule: 'Matrix sheet for grids; Options for list/image labels; Cascade for trees; Items typeConfig for slider/NPS/star/date.', when: 'Structure fidelity' },
   { rule: 'Do not enable every setting on every survey. Mimic a senior MR programmer: minimal correct logic.', when: 'Always' },
 ]
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(authoring), 'Authoring')
@@ -73,30 +73,64 @@ const survey = [
 ]
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(survey), 'Survey')
 
+/** Shared blank columns so json_to_sheet keeps a stable Items header. */
+const itemBase = {
+  required: '',
+  title: '',
+  content: '',
+  multiline: '',
+  randomizeOptions: '',
+  terminationLogic: '',
+  branchLogic: '',
+  branchNoneTargetCode: '',
+  navigationLockSeconds: '',
+  scaleMin: '',
+  scaleMax: '',
+  scaleStep: '',
+  minLabel: '',
+  maxLabel: '',
+  instruction: '',
+  showNumbers: '',
+  showScore: '',
+  stars: '',
+  allowHalf: '',
+  ratingIcon: '',
+  dateFormat: '',
+  minDate: '',
+  maxDate: '',
+  leftLabel: '',
+  rightLabel: '',
+  centerLabel: '',
+  showCenter: '',
+  level1Label: '',
+  level2Label: '',
+  level3Label: '',
+}
+
 const items = [
-  { code: 'TB1', itemType: 'text_block', questionType: '', text: '', required: '', title: 'Welcome', content: 'Demo workbook: settings, Logic sheet, Matrix sheet, and every import question type.', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q1', itemType: 'question', questionType: 'single_select', text: 'Do you currently buy this category?', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: 'N', terminationLogic: '', branchLogic: 'if_any', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q2', itemType: 'question', questionType: 'multi_select', text: 'Which formats do you use? (Select all that apply)', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: 'N', terminationLogic: 'if_none', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q3', itemType: 'question', questionType: 'dropdown', text: 'Dropdown example', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q4', itemType: 'question', questionType: 'open_text', text: 'Short open text', required: 'N', title: '', content: '', multiline: 'N', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q5', itemType: 'question', questionType: 'open_text', text: 'Long open text', required: 'N', title: '', content: '', multiline: 'Y', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'PB1', itemType: 'page_break', questionType: '', text: '', required: '', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q6', itemType: 'question', questionType: 'matrix', text: 'How important is each factor? (1–5)', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q7', itemType: 'question', questionType: 'nps', text: 'NPS likelihood to recommend', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q8', itemType: 'question', questionType: 'slider', text: 'Slider confidence', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q9', itemType: 'question', questionType: 'star_rating', text: 'Star rating', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q10', itemType: 'question', questionType: 'date', text: 'Date last used', required: 'N', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q11', itemType: 'question', questionType: 'phone', text: 'Phone for follow-up', required: 'N', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q12', itemType: 'question', questionType: 'ranking', text: 'Ranking — order these', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q13', itemType: 'question', questionType: 'constant_sum', text: 'Constant sum allocation', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q14', itemType: 'question', questionType: 'card_sort', text: 'Card sort exercise', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q15', itemType: 'question', questionType: 'maxdiff', text: 'MaxDiff priorities', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q16', itemType: 'question', questionType: 'semantic_diff', text: 'Semantic differential', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q17', itemType: 'question', questionType: 'bipolar_matrix', text: 'Bipolar matrix', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q18', itemType: 'question', questionType: 'cascade', text: 'Cascading dropdown', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q19', itemType: 'question', questionType: 'textbox_list', text: 'Textbox list (brands)', required: 'N', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q20', itemType: 'question', questionType: 'image_choice_single', text: 'Image choice single (add images in builder)', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
-  { code: 'Q21', itemType: 'question', questionType: 'image_choice_multi', text: 'Image choice multi', required: 'Y', title: '', content: '', multiline: '', randomizeOptions: '', terminationLogic: '', branchLogic: '', branchNoneTargetCode: '', navigationLockSeconds: '' },
+  { ...itemBase, code: 'TB1', itemType: 'text_block', questionType: '', text: '', title: 'Welcome', content: 'Demo workbook: settings, Logic, Matrix, Cascade, and every import question type.' },
+  { ...itemBase, code: 'Q1', itemType: 'question', questionType: 'single_select', text: 'Do you currently buy this category?', required: 'Y', randomizeOptions: 'N', branchLogic: 'if_any' },
+  { ...itemBase, code: 'Q2', itemType: 'question', questionType: 'multi_select', text: 'Which formats do you use? (Select all that apply)', required: 'Y', randomizeOptions: 'N', terminationLogic: 'if_none' },
+  { ...itemBase, code: 'Q3', itemType: 'question', questionType: 'dropdown', text: 'Dropdown example', required: 'Y' },
+  { ...itemBase, code: 'Q4', itemType: 'question', questionType: 'open_text', text: 'Short open text', required: 'N', multiline: 'N' },
+  { ...itemBase, code: 'Q5', itemType: 'question', questionType: 'open_text', text: 'Long open text', required: 'N', multiline: 'Y' },
+  { ...itemBase, code: 'PB1', itemType: 'page_break', questionType: '', text: '' },
+  { ...itemBase, code: 'Q6', itemType: 'question', questionType: 'matrix', text: 'How important is each factor? (1–5)', required: 'Y' },
+  { ...itemBase, code: 'Q7', itemType: 'question', questionType: 'nps', text: 'NPS likelihood to recommend', required: 'Y', minLabel: 'Not likely', maxLabel: 'Very likely', showScore: 'Y' },
+  { ...itemBase, code: 'Q8', itemType: 'question', questionType: 'slider', text: 'Slider confidence', required: 'Y', scaleMin: '0', scaleMax: '10', scaleStep: '1', minLabel: 'Not at all', maxLabel: 'Extremely', showNumbers: 'Y' },
+  { ...itemBase, code: 'Q9', itemType: 'question', questionType: 'star_rating', text: 'Star rating', required: 'Y', stars: '5', allowHalf: 'N', ratingIcon: 'star', minLabel: 'Poor', maxLabel: 'Excellent' },
+  { ...itemBase, code: 'Q10', itemType: 'question', questionType: 'date', text: 'Date last used', required: 'N', dateFormat: 'YYYY-MM-DD', minDate: '2020-01-01' },
+  { ...itemBase, code: 'Q11', itemType: 'question', questionType: 'phone', text: 'Phone for follow-up', required: 'N' },
+  { ...itemBase, code: 'Q12', itemType: 'question', questionType: 'ranking', text: 'Ranking — order these', required: 'Y' },
+  { ...itemBase, code: 'Q13', itemType: 'question', questionType: 'constant_sum', text: 'Constant sum allocation', required: 'Y' },
+  { ...itemBase, code: 'Q14', itemType: 'question', questionType: 'card_sort', text: 'Card sort exercise', required: 'Y' },
+  { ...itemBase, code: 'Q15', itemType: 'question', questionType: 'maxdiff', text: 'MaxDiff priorities', required: 'Y' },
+  { ...itemBase, code: 'Q16', itemType: 'question', questionType: 'semantic_diff', text: 'Semantic differential', required: 'Y' },
+  { ...itemBase, code: 'Q17', itemType: 'question', questionType: 'bipolar_matrix', text: 'Bipolar matrix', required: 'Y', leftLabel: 'Negative', rightLabel: 'Positive' },
+  { ...itemBase, code: 'Q18', itemType: 'question', questionType: 'cascade', text: 'Cascading dropdown', required: 'Y', level1Label: 'Country', level2Label: 'State', level3Label: 'City' },
+  { ...itemBase, code: 'Q19', itemType: 'question', questionType: 'textbox_list', text: 'Textbox list (brands)', required: 'N' },
+  { ...itemBase, code: 'Q20', itemType: 'question', questionType: 'image_choice_single', text: 'Image choice single (add images in builder)', required: 'Y' },
+  { ...itemBase, code: 'Q21', itemType: 'question', questionType: 'image_choice_multi', text: 'Image choice multi', required: 'Y' },
 ]
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(items), 'Items')
 
@@ -121,6 +155,10 @@ const options = [
   { questionCode: 'Q15', optionCode: 'Q15_O2', text: 'Factor 2', terminates: 'N', isExclusive: 'N' },
   { questionCode: 'Q19', optionCode: 'Q19_O1', text: 'Brand A', terminates: 'N', isExclusive: 'N' },
   { questionCode: 'Q19', optionCode: 'Q19_O2', text: 'Brand B', terminates: 'N', isExclusive: 'N' },
+  { questionCode: 'Q20', optionCode: 'Q20_O1', text: 'Pack A', terminates: 'N', isExclusive: 'N' },
+  { questionCode: 'Q20', optionCode: 'Q20_O2', text: 'Pack B', terminates: 'N', isExclusive: 'N' },
+  { questionCode: 'Q21', optionCode: 'Q21_O1', text: 'Red', terminates: 'N', isExclusive: 'N' },
+  { questionCode: 'Q21', optionCode: 'Q21_O2', text: 'Blue', terminates: 'N', isExclusive: 'Y' },
 ]
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(options), 'Options')
 
@@ -131,16 +169,32 @@ const logic = [
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(logic), 'Logic')
 
 const matrix = [
-  { questionCode: 'Q6', axis: 'row', text: 'Price', code: 'Q6_R1' },
-  { questionCode: 'Q6', axis: 'row', text: 'Taste / intensity', code: 'Q6_R2' },
-  { questionCode: 'Q6', axis: 'row', text: 'Bean origin', code: 'Q6_R3' },
-  { questionCode: 'Q6', axis: 'col', text: '1 — Not important', code: 'Q6_C1' },
-  { questionCode: 'Q6', axis: 'col', text: '2', code: 'Q6_C2' },
-  { questionCode: 'Q6', axis: 'col', text: '3', code: 'Q6_C3' },
-  { questionCode: 'Q6', axis: 'col', text: '4', code: 'Q6_C4' },
-  { questionCode: 'Q6', axis: 'col', text: '5 — Extremely important', code: 'Q6_C5' },
+  { questionCode: 'Q6', axis: 'row', text: 'Price', code: 'Q6_R1', rightText: '' },
+  { questionCode: 'Q6', axis: 'row', text: 'Taste / intensity', code: 'Q6_R2', rightText: '' },
+  { questionCode: 'Q6', axis: 'row', text: 'Bean origin', code: 'Q6_R3', rightText: '' },
+  { questionCode: 'Q6', axis: 'col', text: '1 — Not important', code: 'Q6_C1', rightText: '' },
+  { questionCode: 'Q6', axis: 'col', text: '2', code: 'Q6_C2', rightText: '' },
+  { questionCode: 'Q6', axis: 'col', text: '3', code: 'Q6_C3', rightText: '' },
+  { questionCode: 'Q6', axis: 'col', text: '4', code: 'Q6_C4', rightText: '' },
+  { questionCode: 'Q6', axis: 'col', text: '5 — Extremely important', code: 'Q6_C5', rightText: '' },
+  { questionCode: 'Q16', axis: 'pair', text: 'Cheap', code: 'Q16_P1', rightText: 'Premium' },
+  { questionCode: 'Q16', axis: 'pair', text: 'Boring', code: 'Q16_P2', rightText: 'Exciting' },
+  { questionCode: 'Q17', axis: 'row', text: 'The product is easy to use', code: 'Q17_R1', rightText: '' },
+  { questionCode: 'Q17', axis: 'row', text: 'The product is good value', code: 'Q17_R2', rightText: '' },
+  { questionCode: 'Q17', axis: 'left_col', text: 'Strongly Disagree', code: 'Q17_L1', rightText: '' },
+  { questionCode: 'Q17', axis: 'left_col', text: 'Disagree', code: 'Q17_L2', rightText: '' },
+  { questionCode: 'Q17', axis: 'right_col', text: 'Agree', code: 'Q17_RCol1', rightText: '' },
+  { questionCode: 'Q17', axis: 'right_col', text: 'Strongly Agree', code: 'Q17_RCol2', rightText: '' },
 ]
 XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(matrix), 'Matrix')
+
+const cascade = [
+  { questionCode: 'Q18', l1: 'US', l2: 'California', l3: 'San Francisco' },
+  { questionCode: 'Q18', l1: 'US', l2: 'California', l3: 'Los Angeles' },
+  { questionCode: 'Q18', l1: 'US', l2: 'Texas', l3: 'Austin' },
+  { questionCode: 'Q18', l1: 'CA', l2: 'Ontario', l3: 'Toronto' },
+]
+XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cascade), 'Cascade')
 
 writeFileSync(outPath, XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }))
 console.log(`Wrote ${outPath}`)

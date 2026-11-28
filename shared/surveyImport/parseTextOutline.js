@@ -20,7 +20,9 @@ const MOD_EXCLUSIVE = /\{exclusive\}\s*$/i
 
 const CHOICE_QUESTION_TYPES = new Set(['single_select', 'multi_select', 'dropdown'])
 const OPTION_LIST_TYPES = new Set([
-  'single_select', 'multi_select', 'dropdown', 'ranking', 'constant_sum', 'card_sort', 'maxdiff', 'textbox_list',
+  'single_select', 'multi_select', 'dropdown',
+  'ranking', 'constant_sum', 'card_sort', 'maxdiff', 'textbox_list',
+  'image_choice_single', 'image_choice_multi',
 ])
 
 function nextQuestionCode(n) {
@@ -191,7 +193,7 @@ export function parseTextOutline(text) {
       if (!questionType) {
         questionType = (firstMulti || stemMulti) ? 'multi_select' : 'single_select'
       } else if (!CHOICE_QUESTION_TYPES.has(questionType) && OPTION_LIST_TYPES.has(questionType)) {
-        // ranking, constant_sum, etc. — options are labels for builder partial setup
+        // ranking, constant_sum, etc. — options become list config labels in buildItems
       } else if (!CHOICE_QUESTION_TYPES.has(questionType)) {
         warnings.push({
           code: 'TYPE_OPTION_MISMATCH',

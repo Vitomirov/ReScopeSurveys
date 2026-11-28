@@ -17,7 +17,13 @@ export function collectCodes(items) {
         codes.add(opt.code)
       }
     }
-    for (const label of [...(item.matrixRows || []), ...(item.matrixColumns || [])]) {
+    for (const label of [
+      ...(item.matrixRows || []),
+      ...(item.matrixColumns || []),
+      ...(item.matrixLeftColumns || []),
+      ...(item.matrixRightColumns || []),
+      ...(item.semanticPairs || []),
+    ]) {
       if (!label?.code) continue
       if (codes.has(label.code)) {
         errors.push({ code: 'DUPLICATE_CODE', message: `Duplicate matrix code: ${label.code}` })
@@ -48,7 +54,13 @@ export function mapCodesToIds(items, { existingCodes = new Set() } = {}) {
         }
       }
     }
-    for (const label of [...(item.matrixRows || []), ...(item.matrixColumns || [])]) {
+    for (const label of [
+      ...(item.matrixRows || []),
+      ...(item.matrixColumns || []),
+      ...(item.matrixLeftColumns || []),
+      ...(item.matrixRightColumns || []),
+      ...(item.semanticPairs || []),
+    ]) {
       if (label?.code && !codeToId.has(label.code)) {
         codeToId.set(label.code, randomUUID())
       }

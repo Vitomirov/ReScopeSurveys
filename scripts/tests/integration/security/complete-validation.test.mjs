@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 import {
   isAnswerEmpty,
   validateCompleteAnswers,
-} from '../../../../server/src/lib/survey/completeValidation.js'
+} from '../../../../server/src/lib/survey/response/completeValidation.js'
 import { makeApi, provisionOrg, surveyId, createSurvey } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))

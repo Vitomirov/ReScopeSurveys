@@ -10,7 +10,7 @@ import { hashPassword } from '../lib/auth/password.js'
 import { validatePassword } from '../lib/auth/passwordPolicy.js'
 import { issueAuthSession } from '../lib/auth/session.js'
 import { assertCanAddUser } from '../lib/billing/planEnforcement.js'
-import { enforceAuthLimits } from '../lib/survey/rateLimit.js'
+import { enforceAuthLimits } from '../lib/survey/limits/rateLimit.js'
 import { sendInviteEmail } from '../lib/auth/accountLinks.js'
 import {
   AUTH_TOKEN_TYPES,

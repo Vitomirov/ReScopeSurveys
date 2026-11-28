@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHotCache } from '../../../server/src/plugins/hotCache.js'
-import { countsSurveyWideFetch } from '../../../server/src/lib/survey/publicFetch.js'
-import { hashWriteKey, newWriteKey, resolveWriteKey } from '../../../server/src/lib/survey/responseWriteKey.js'
+import { countsSurveyWideFetch } from '../../../server/src/lib/survey/public/publicFetch.js'
+import { hashWriteKey, newWriteKey, resolveWriteKey } from '../../../server/src/lib/survey/response/responseWriteKey.js'
 
 test('a cached public survey skips the survey-wide fetch cap', () => {
   assert.equal(countsSurveyWideFetch(true), false)

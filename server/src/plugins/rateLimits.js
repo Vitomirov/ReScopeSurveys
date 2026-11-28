@@ -4,7 +4,7 @@
  * bounded in-memory fallback if Redis becomes temporarily unavailable.
  */
 import { createClient } from 'redis'
-import { createRouteLimiters } from '../lib/survey/rateLimit.js'
+import { createRouteLimiters } from '../lib/survey/limits/rateLimit.js'
 
 const REDIS_CONNECT_TIMEOUT_MS = 3_000
 const REDIS_WARNING_INTERVAL_MS = 30_000

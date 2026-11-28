@@ -1,7 +1,7 @@
 /**
  * Integration API key preHandler for webhook + MCP routes.
  */
-import { assertSurveyImportAllowed } from '../survey/assertSurveyImport.js'
+import { assertSurveyImportAllowed } from '../survey/import/assertSurveyImport.js'
 import { extractIntegrationKey, verifyIntegrationKey } from './integrationApiKey.js'
 
 export function buildIntegrationAuth(app) {

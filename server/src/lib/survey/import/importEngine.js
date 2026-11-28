@@ -7,8 +7,8 @@ import {
 import { collectCodes, mapCodesToIds } from './mapCodes.js'
 import { buildRuntimeItems } from './buildItems.js'
 import { IMPORT_PENDING_STATUS } from '../../../../../shared/surveyImport/questionTiers.js'
-import { persistNewSurvey, persistSurveyAppend } from '../persistSurvey.js'
-import { loadPlatformLists } from '../platformLists.js'
+import { persistNewSurvey, persistSurveyAppend } from '../persistence/persistSurvey.js'
+import { loadPlatformLists } from '../persistence/platformLists.js'
 
 const APPEND_ALLOWED = new Set(['draft', 'pending_review'])
 

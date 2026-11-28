@@ -3,6 +3,16 @@ import { isChoiceType } from './questions/questionTypeFlags.js'
 /** Warning codes already shown on the question card — hide from survey-level "other notes". */
 const SURFACED_ON_ITEM = new Set([
   'CHOICE_OPTIONS',
+  'LIST_OPTIONS',
+  'GRID_STRUCTURE',
+  'SCALE_CONFIG',
+  'CASCADE_TREE',
+  'IMAGE_OPTIONS',
+  'IMAGE_ASSETS',
+  'LOGIC_UNSUPPORTED',
+  'LOGIC_MATRIX_INCOMPLETE',
+  'LOGIC_CHOICE_EMPTY',
+  'LOGIC_VALUE_MISSING',
   'PARTIAL_TYPE',
   'MATRIX_DEFAULTS',
   'BRANCH_TARGET',
@@ -62,6 +72,22 @@ export function getItemImportIssues(item) {
       detail: 'Grid labels used builder defaults. Confirm rows and scale columns match the brief.',
       dismissible: true,
     })
+  }
+
+  if (
+    (item.questionType === 'image_choice_single' || item.questionType === 'image_choice_multi')
+    && !reviewed
+  ) {
+    const opts = item.imageChoiceConfig?.imageOptions || []
+    if (opts.length > 0 && opts.some(o => !o?.image)) {
+      issues.push({
+        code: 'IMAGE_ASSETS',
+        severity: 'action',
+        title: 'Add images',
+        detail: 'Labels were imported without image files. Upload images for each option before going Live.',
+        dismissible: true,
+      })
+    }
   }
 
   if ((item.branchRules || []).some(r => !r?.targetPageBreakId)) {

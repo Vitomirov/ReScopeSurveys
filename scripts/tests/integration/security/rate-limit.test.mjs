@@ -17,7 +17,7 @@ import {
   clientIp,
   opaqueRateLimitKey,
   pruneExpiredRateLimitBuckets,
-} from '../../../../server/src/lib/survey/rateLimit.js'
+} from '../../../../server/src/lib/survey/limits/rateLimit.js'
 import { publicErrorResponse } from '../../../../server/src/lib/httpErrors.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
