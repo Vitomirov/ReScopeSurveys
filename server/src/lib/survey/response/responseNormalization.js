@@ -3,7 +3,7 @@
  * Coerces legacy answer shapes (especially matrix questions) into the current
  * JSONB schema and stamps `answerSchemaVersion` on each entry.
  */
-import { normalizeMatrixAnswer } from '../../../../shared/matrixAnswer.js'
+import { normalizeMatrixAnswer } from '../../../../../shared/matrixAnswer.js'
 
 /**
  * Normalize answer shapes in a response entry before DB persistence.

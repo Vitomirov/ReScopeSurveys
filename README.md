@@ -266,7 +266,7 @@ Survey definitions are stored as JSONB:
 - `items` — flat array of questions, page breaks, groups, text blocks, termination blocks
 - `revision` — incremented on every PATCH; client sends expected revision for conflict detection
 
-Public path assignment (`server/src/lib/surveyPublicPath.js`) generates globally unique slugs from internal name + date suffix. Paths lock while a survey is live.
+Public path assignment (`server/src/lib/survey/public/surveyPublicPath.js`) generates globally unique slugs from internal name + date suffix. Paths lock while a survey is live.
 
 ### Response persistence
 

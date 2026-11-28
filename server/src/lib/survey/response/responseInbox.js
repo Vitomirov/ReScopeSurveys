@@ -5,8 +5,8 @@
  */
 import { randomUUID } from 'node:crypto'
 import { hashWriteKey, newWriteKey } from './responseWriteKey.js'
-import { upsertResponse } from '../../routes/responses.js'
-import { isDatabaseUnavailable } from '../httpErrors.js'
+import { upsertResponse } from '../../../routes/responses.js'
+import { isDatabaseUnavailable } from '../../httpErrors.js'
 
 function wait(ms) {
   return new Promise((resolve) => { setTimeout(resolve, ms) })

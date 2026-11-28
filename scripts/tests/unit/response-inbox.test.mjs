@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Prisma } from '../../../server/node_modules/@prisma/client/index.js'
-import { createResponseInbox } from '../../../server/src/lib/survey/responseInbox.js'
+import { createResponseInbox } from '../../../server/src/lib/survey/response/responseInbox.js'
 
 function entry(id = '11111111-1111-4111-8111-111111111111') {
   return {

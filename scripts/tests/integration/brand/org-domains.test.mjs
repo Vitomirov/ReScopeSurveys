@@ -13,7 +13,7 @@ import {
   patchOrgSettings,
   readDomainVerification,
 } from '../../../../server/src/lib/platform/orgSettings.js'
-import { surveyMatchesRequestHost } from '../../../../server/src/lib/survey/surveyPublicPath.js'
+import { surveyMatchesRequestHost } from '../../../../server/src/lib/survey/public/surveyPublicPath.js'
 import { resolveVerifiedSurveyDomain, isDomainVerified } from '../../../../shared/domainVerification.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))

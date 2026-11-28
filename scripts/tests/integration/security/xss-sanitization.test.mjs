@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeApi, provisionOrg, surveyId } from '../../lib/rbacFixtures.mjs'
-import { sanitizeHtml, sanitizeSurveyHtml, sanitizeSurveyItems } from '../../../../server/src/lib/survey/sanitizeHtml.js'
+import { sanitizeHtml, sanitizeSurveyHtml, sanitizeSurveyItems } from '../../../../server/src/lib/survey/persistence/sanitizeHtml.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')

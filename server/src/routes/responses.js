@@ -5,12 +5,12 @@
  */
 import { randomUUID } from 'node:crypto'
 import { findAccessibleSurvey } from '../lib/auth/surveyAccess.js'
-import { resolveDncStatus } from '../lib/survey/dncCheck.js'
-import { normalizeResponseEntry } from '../lib/survey/responseNormalization.js'
-import { validateCompleteAnswers } from '../lib/survey/completeValidation.js'
-import { sendIfRateLimited } from '../lib/survey/rateLimit.js'
+import { resolveDncStatus } from '../lib/survey/response/dncCheck.js'
+import { normalizeResponseEntry } from '../lib/survey/response/responseNormalization.js'
+import { validateCompleteAnswers } from '../lib/survey/response/completeValidation.js'
+import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { appendAudit } from '../lib/audit.js'
-import { resolveWriteKey } from '../lib/survey/responseWriteKey.js'
+import { resolveWriteKey } from '../lib/survey/response/responseWriteKey.js'
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200

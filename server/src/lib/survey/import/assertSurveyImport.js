@@ -1,8 +1,8 @@
 /**
  * Enterprise plan gate for survey import (file, text, MCP / HTTP import).
  */
-import { canUseSurveyImport } from '../../../../shared/planFeatures.js'
-import { assertOrgActive } from '../billing/planEnforcement.js'
+import { canUseSurveyImport } from '../../../../../shared/planFeatures.js'
+import { assertOrgActive } from '../../billing/planEnforcement.js'
 
 export async function assertSurveyImportAllowed(prisma, organizationId) {
   const active = await assertOrgActive(prisma, organizationId, { provision: false })

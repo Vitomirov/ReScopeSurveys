@@ -7,7 +7,7 @@
 import { verifyPassword, hashPassword } from '../lib/auth/password.js'
 import { validatePassword } from '../lib/auth/passwordPolicy.js'
 import { provisionOrgBilling } from '../lib/billing/billingDefaults.js'
-import { enforceAuthLimits, sendIfRateLimited } from '../lib/survey/rateLimit.js'
+import { enforceAuthLimits, sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { setAuthCookies, clearAuthCookies, readRefreshToken } from '../lib/auth/cookies.js'
 import { buildSession, signToken, issueAuthSession } from '../lib/auth/session.js'
 import {

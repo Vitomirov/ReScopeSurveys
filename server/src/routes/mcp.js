@@ -20,7 +20,7 @@ export async function registerMcpRoutes(app) {
       integrationAuth,
       async function mcpRateLimit(request, reply) {
         if (!limiter) return
-        const { sendIfRateLimited } = await import('../lib/survey/rateLimit.js')
+        const { sendIfRateLimited } = await import('../lib/survey/limits/rateLimit.js')
         return sendIfRateLimited(
           limiter,
           request,

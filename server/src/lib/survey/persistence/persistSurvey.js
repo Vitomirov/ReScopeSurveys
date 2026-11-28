@@ -2,12 +2,12 @@
  * Shared survey create / append persistence for PATCH and import engine.
  */
 import { randomUUID } from 'node:crypto'
-import { normalizeSurveyPlatformIds } from '../platform/platformIds.js'
-import { assignPublicPath } from './surveyPublicPath.js'
-import { enforceSurveyBranding, loadOrgPlanContext } from '../branding/brandEnforcement.js'
-import { assertCanCreateSurvey } from '../billing/planEnforcement.js'
+import { normalizeSurveyPlatformIds } from '../../platform/platformIds.js'
+import { assignPublicPath } from '../public/surveyPublicPath.js'
+import { enforceSurveyBranding, loadOrgPlanContext } from '../../branding/brandEnforcement.js'
+import { assertCanCreateSurvey } from '../../billing/planEnforcement.js'
 import { sanitizeSurveyHtml, sanitizeSurveyItems } from './sanitizeHtml.js'
-import { appendAudit } from '../audit.js'
+import { appendAudit } from '../../audit.js'
 import { loadPlatformLists } from './platformLists.js'
 
 export async function prepareSurveyData(prisma, organizationId, survey, surveyId) {

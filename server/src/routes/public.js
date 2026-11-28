@@ -4,20 +4,20 @@
  * accepts response submissions, and applies embed CSP headers and branding.
  */
 import { sendUpsertResult } from './responses.js'
-import { clientDomainFromRequest, findPublicSurvey } from '../lib/survey/surveyPublicPath.js'
+import { clientDomainFromRequest, findPublicSurvey } from '../lib/survey/public/surveyPublicPath.js'
 import { buildPublicBrandingPayload } from '../lib/branding/publicBranding.js'
 import { readEmbedAllowedOrigins } from '../lib/platform/orgSettings.js'
 import { resolvePlanId } from '../../../shared/planFeatures.js'
 import { buildFrameAncestorsDirective } from '../../../shared/embedProtocol.js'
-import { sendIfRateLimited } from '../lib/survey/rateLimit.js'
-import { countsSurveyWideFetch } from '../lib/survey/publicFetch.js'
-import { isEmailOnDncList, normalizeEmail } from '../lib/survey/dncCheck.js'
+import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
+import { countsSurveyWideFetch } from '../lib/survey/public/publicFetch.js'
+import { isEmailOnDncList, normalizeEmail } from '../lib/survey/response/dncCheck.js'
 import { assertOrgActive } from '../lib/billing/planEnforcement.js'
 import {
   RESPONSE_WRITE_COOKIE,
   presentedKeyFromRequest,
   rememberWriteKey,
-} from '../lib/survey/responseWriteKey.js'
+} from '../lib/survey/response/responseWriteKey.js'
 
 const LIVE_SURVEY_SELECT = {
   id: true,

@@ -3,10 +3,10 @@
  */
 import { loadConfig } from '../config.js'
 import { isAllowedCaddySurveyHost, listVerifiedEnterpriseSurveyDomains } from '../lib/platform/caddyAsk.js'
-import { findPublicSurvey } from '../lib/survey/surveyPublicPath.js'
+import { findPublicSurvey } from '../lib/survey/public/surveyPublicPath.js'
 import { readEmbedAllowedOrigins } from '../lib/platform/orgSettings.js'
 import { buildFrameAncestorsDirective } from '../../../shared/embedProtocol.js'
-import { sendIfRateLimited } from '../lib/survey/rateLimit.js'
+import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 
 function isLoopbackRequest(request) {
   const ip = String(request.ip || '')

@@ -89,7 +89,7 @@ The platform is **not yet enterprise-ready**. Highest residual risks are incompl
 - **External redirects:** HTTP/HTTPS only; `noopener,noreferrer`.
 - **Request body limit:** 2 MiB; generic production error messages.
 
-*References:* `server/src/lib/survey/sanitizeHtml.js`, `server/src/routes/responses.js`, `server/src/lib/survey/completeValidation.js`
+*References:* `server/src/lib/survey/persistence/sanitizeHtml.js`, `server/src/routes/responses.js`, `server/src/lib/survey/response/completeValidation.js`
 
 ### 3.4 Abuse protection (Phase 2)
 
@@ -99,7 +99,7 @@ The platform is **not yet enterprise-ready**. Highest residual risks are incompl
 - **Standard `Retry-After` and quota headers** on throttle responses.
 - **Degraded mode:** bounded in-memory limiter if Redis fails at runtime (API stays up).
 
-*References:* `server/src/lib/survey/rateLimit.js`, `server/src/plugins/rateLimits.js`, `docker-compose.prod.yml`
+*References:* `server/src/lib/survey/limits/rateLimit.js`, `server/src/plugins/rateLimits.js`, `docker-compose.prod.yml`
 
 ### 3.5 Embed & framing (Phase 3)
 
@@ -117,7 +117,7 @@ The platform is **not yet enterprise-ready**. Highest residual risks are incompl
 - **`INTERNAL_API_SECRET` required** in production for `/api/internal/caddy-ask` (passed via Caddy systemd override).
 - **Caddy ask** rate-limited; domain allowlist + DNS TXT verification for enterprise hosts.
 
-*References:* `docker/nginx.conf`, `docker/caddy/Caddyfile`, `server/src/routes/internal.js`, `server/src/lib/survey/surveyPublicPath.js`
+*References:* `docker/nginx.conf`, `docker/caddy/Caddyfile`, `server/src/routes/internal.js`, `server/src/lib/survey/public/surveyPublicPath.js`
 
 - **HSTS:** host Caddy `(browser_security)` sends `Strict-Transport-Security` with two-year `max-age` and `includeSubDomains` (no preload). Documented in [SECURITY_CONTROLS.md](SECURITY_CONTROLS.md).
 

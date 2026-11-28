@@ -3,7 +3,7 @@
  * Verifying works with or without an active session; unverified accounts can
  * use the product but cannot invite teammates until confirmed.
  */
-import { enforceAuthLimits } from '../lib/survey/rateLimit.js'
+import { enforceAuthLimits } from '../lib/survey/limits/rateLimit.js'
 import { sendVerificationEmail } from '../lib/auth/accountLinks.js'
 import { AUTH_TOKEN_TYPES, AuthTokenError, consumeAuthToken } from '../lib/auth/authTokens.js'
 

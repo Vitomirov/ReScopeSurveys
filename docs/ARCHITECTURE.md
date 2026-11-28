@@ -222,7 +222,7 @@ While that fetch is retryable (429, 502, 503, or a dropped connection), the publ
 
 **Finishing**
 
-`server/src/lib/survey/responseInbox.js` allows 8 direct writes at a time.
+`server/src/lib/survey/response/responseInbox.js` allows 8 direct writes at a time.
 
 | Database slot | What the API does | What the taker does |
 |---------------|-------------------|---------------------|

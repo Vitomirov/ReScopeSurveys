@@ -8,13 +8,13 @@ import { normalizeSurveyPlatformIds } from '../lib/platform/platformIds.js'
 import { ownerFromSurvey, CREATOR_SELECT } from '../lib/auth/surveyOwner.js'
 import { surveyScope } from '../lib/auth/authz.js'
 import { findAccessibleSurvey } from '../lib/auth/surveyAccess.js'
-import { assignPublicPath } from '../lib/survey/surveyPublicPath.js'
+import { assignPublicPath } from '../lib/survey/public/surveyPublicPath.js'
 import { enforceSurveyBranding, loadOrgPlanContext } from '../lib/branding/brandEnforcement.js'
 import { assertCanCreateSurvey } from '../lib/billing/planEnforcement.js'
-import { sanitizeSurveyHtml, sanitizeSurveyItems } from '../lib/survey/sanitizeHtml.js'
+import { sanitizeSurveyHtml, sanitizeSurveyItems } from '../lib/survey/persistence/sanitizeHtml.js'
 import { appendAudit } from '../lib/audit.js'
-import { loadPlatformLists } from '../lib/survey/platformLists.js'
-import { prepareSurveyData, persistNewSurvey } from '../lib/survey/persistSurvey.js'
+import { loadPlatformLists } from '../lib/survey/persistence/platformLists.js'
+import { prepareSurveyData, persistNewSurvey } from '../lib/survey/persistence/persistSurvey.js'
 
 function denyWithoutBuilder(request, reply) {
   if (request.auth?.canUseBuilder === false) {

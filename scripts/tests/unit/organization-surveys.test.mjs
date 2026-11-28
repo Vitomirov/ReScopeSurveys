@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { panelSurveyLink } from '../../../server/src/lib/platform/organizationSurveys.js'
-import { surveyMatchesRequestHost } from '../../../server/src/lib/survey/surveyPublicPath.js'
+import { surveyMatchesRequestHost } from '../../../server/src/lib/survey/public/surveyPublicPath.js'
 
 const survey = {
   id: 'survey-1',

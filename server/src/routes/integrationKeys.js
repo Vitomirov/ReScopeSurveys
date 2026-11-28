@@ -3,7 +3,7 @@
  */
 import { requireRole } from '../lib/auth/authz.js'
 import { ROLES } from '../lib/auth/roles.js'
-import { assertSurveyImportAllowed } from '../lib/survey/assertSurveyImport.js'
+import { assertSurveyImportAllowed } from '../lib/survey/import/assertSurveyImport.js'
 import { generateIntegrationKey } from '../lib/auth/integrationApiKey.js'
 import { buildIntegrationAuth } from '../lib/auth/integrationAuth.js'
 import { createSurveyFromIntegration } from '../lib/survey/import/createFromIntegration.js'
@@ -75,7 +75,7 @@ export async function registerIntegrationWebhookRoutes(app) {
     preHandler: integrationAuth,
   }, async (request, reply) => {
     if (limiter) {
-      const { sendIfRateLimited } = await import('../lib/survey/rateLimit.js')
+      const { sendIfRateLimited } = await import('../lib/survey/limits/rateLimit.js')
       const limited = await sendIfRateLimited(
         limiter,
         request,

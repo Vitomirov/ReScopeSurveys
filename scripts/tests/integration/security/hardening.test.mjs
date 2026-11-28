@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeApi, provisionOrg } from '../../lib/rbacFixtures.mjs'
-import { createRouteLimiters } from '../../../../server/src/lib/survey/rateLimit.js'
+import { createRouteLimiters } from '../../../../server/src/lib/survey/limits/rateLimit.js'
 import { loadConfig } from '../../../../server/src/config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))

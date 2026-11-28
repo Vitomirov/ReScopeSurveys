@@ -3,7 +3,7 @@
  * Assigns globally unique `publicPath` slugs, resolves surveys by path and
  * request host (custom domain routing), and extracts client domain from headers.
  */
-import { loadConfig } from '../../config.js'
+import { loadConfig } from '../../../config.js'
 import {
   RESCOPESURVEYS_HOST,
   buildPublicPath,
@@ -11,10 +11,10 @@ import {
   previewPublicPath,
   surveyHostMatches,
   surveyPathName,
-} from '../../../../shared/surveyUrl.js'
-import { readEffectiveSurveyDomain } from '../platform/orgSettings.js'
+} from '../../../../../shared/surveyUrl.js'
+import { readEffectiveSurveyDomain } from '../../platform/orgSettings.js'
 
-export { resolvePublicPath } from '../../../../shared/surveyUrl.js'
+export { resolvePublicPath } from '../../../../../shared/surveyUrl.js'
 
 async function pathIsTaken(prisma, candidate, surveyId) {
   const existing = await prisma.survey.findFirst({

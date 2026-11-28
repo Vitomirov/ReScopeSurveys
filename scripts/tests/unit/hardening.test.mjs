@@ -25,7 +25,7 @@ import {
   hashWriteKey,
   RESPONSE_WRITE_COOKIE,
   RESPONSE_WRITE_HEADER,
-} from '../../../server/src/lib/survey/responseWriteKey.js'
+} from '../../../server/src/lib/survey/response/responseWriteKey.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
