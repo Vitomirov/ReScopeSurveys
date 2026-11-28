@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "survey": { "title": "Phase 1 list-type fixture" },
+  "items": [
+    {
+      "code": "R1",
+      "itemType": "question",
+      "questionType": "ranking",
+      "text": "Rank these brands",
+      "options": [
+        { "code": "R1_O1", "text": "Alpha" },
+        { "code": "R1_O2", "text": "Beta" },
+        { "code": "R1_O3", "text": "Gamma" }
+      ]
+    },
+    {
+      "code": "CS1",
+      "itemType": "question",
+      "questionType": "constant_sum",
+      "text": "Allocate 100 points",
+      "options": [
+        { "code": "CS1_O1", "text": "Price" },
+        { "code": "CS1_O2", "text": "Quality" },
+        { "code": "CS1_O3", "text": "Service" }
+      ]
+    },
+    {
+      "code": "MD1",
+      "itemType": "question",
+      "questionType": "maxdiff",
+      "text": "Most / least important",
+      "options": [
+        { "code": "MD1_O1", "text": "Speed" },
+        { "code": "MD1_O2", "text": "Reliability" },
+        { "code": "MD1_O3", "text": "Cost" },
+        { "code": "MD1_O4", "text": "Support" }
+      ]
+    },
+    {
+      "code": "TL1",
+      "itemType": "question",
+      "questionType": "textbox_list",
+      "text": "Name brands you use",
+      "options": [
+        { "code": "TL1_O1", "text": "Brand A" },
+        { "code": "TL1_O2", "text": "Brand B" }
+      ]
+    },
+    {
+      "code": "CARD1",
+      "itemType": "question",
+      "questionType": "card_sort",
+      "text": "Sort features",
+      "options": [
+        { "code": "CARD1_O1", "text": "Feature one" },
+        { "code": "CARD1_O2", "text": "Feature two" },
+        { "code": "CARD1_O3", "text": "Feature three" }
+      ]
+    }
+  ]
+}

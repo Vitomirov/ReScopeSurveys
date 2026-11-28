@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "survey": { "title": "Phase 3 scale / date / phone fixture" },
+  "items": [
+    {
+      "code": "SL1",
+      "itemType": "question",
+      "questionType": "slider",
+      "text": "Willingness to pay",
+      "typeConfig": {
+        "min": 0,
+        "max": 10,
+        "step": 1,
+        "minLabel": "Nothing",
+        "maxLabel": "A lot",
+        "showNumbers": true
+      }
+    },
+    {
+      "code": "NPS1",
+      "itemType": "question",
+      "questionType": "nps",
+      "text": "Recommend us?",
+      "typeConfig": {
+        "minLabel": "Not likely",
+        "maxLabel": "Very likely",
+        "instruction": "0–10 recommendation",
+        "showScore": true
+      }
+    },
+    {
+      "code": "ST1",
+      "itemType": "question",
+      "questionType": "star_rating",
+      "text": "Rate the experience",
+      "typeConfig": {
+        "stars": 5,
+        "allowHalf": false,
+        "icon": "star",
+        "minLabel": "Poor",
+        "maxLabel": "Excellent"
+      }
+    },
+    {
+      "code": "D1",
+      "itemType": "question",
+      "questionType": "date",
+      "text": "Date of last purchase",
+      "typeConfig": {
+        "format": "YYYY-MM-DD",
+        "minDate": "2020-01-01",
+        "maxDate": "2030-12-31"
+      }
+    },
+    {
+      "code": "PH1",
+      "itemType": "question",
+      "questionType": "phone",
+      "text": "Mobile number"
+    }
+  ]
+}

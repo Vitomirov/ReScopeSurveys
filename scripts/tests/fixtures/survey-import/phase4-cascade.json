@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "survey": { "title": "Phase 4 cascade fixture" },
+  "items": [
+    {
+      "code": "CASC1",
+      "itemType": "question",
+      "questionType": "cascade",
+      "text": "Where do you live?",
+      "cascadeLevelLabels": ["Country", "State", "City"],
+      "cascadeRows": [
+        { "l1": "US", "l2": "California", "l3": "Los Angeles" },
+        { "l1": "US", "l2": "California", "l3": "San Francisco" },
+        { "l1": "US", "l2": "Texas", "l3": "Austin" },
+        { "l1": "CA", "l2": "Ontario", "l3": "Toronto" }
+      ]
+    }
+  ]
+}

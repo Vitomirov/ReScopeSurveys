@@ -73,7 +73,7 @@ Paste plain text using **ReScope text outline** rules (blank line between blocks
 | `@matrix` + stem + `row:` / `col:` lines | `matrix` |
 | `@page_break` alone | Page break |
 | `@text_block` (+ title) + body lines | Text block |
-| `@nps`, `@slider`, `@date`, … | Tier B types (finish in builder) |
+| `@nps`, `@slider`, `@date`, … | Same keys as QuestionTypes (structure via Options / Matrix / Cascade / Items columns) |
 | Option line suffix `{screenout}` / `{terminates}` | Screening option |
 | Option line suffix `{exclusive}` | Multi “none of the above” |
 
@@ -101,7 +101,7 @@ Codes in the import block are remapped automatically (no collision errors).
 ## 5. Workbook structure (Excel / CSV)
 
 **Required sheets:** Survey, Items, Options  
-**Optional sheets:** Logic, Matrix  
+**Optional sheets:** Logic, Matrix, Cascade  
 **Reference sheets (humans / AI):** README, Authoring, QuestionTypes
 
 Regenerate the reference workbook: `node scripts/dev/generate-survey-import-template.mjs`.
@@ -143,6 +143,14 @@ Two columns: `key`, `value` (one setting per row).
 | branchNoneTargetCode | Optional | Page-break code or `__start__` |
 | navigationLockSeconds | Optional | On `page_break` only — per-page dwell |
 | title / content | Text blocks | |
+| scaleMin / scaleMax / scaleStep | Optional | Slider range |
+| minLabel / maxLabel / instruction | Optional | Slider, NPS, star end labels / copy |
+| showNumbers / showScore | Optional | Slider ticks / NPS score (`Y`/`N`) |
+| stars / allowHalf / ratingIcon | Optional | Star rating (`star` \| `heart` \| `thumb`) |
+| dateFormat / minDate / maxDate | Optional | Date (`inherit` \| `MM/DD/YYYY` \| `DD/MM/YYYY` \| `YYYY-MM-DD`) |
+| leftLabel / rightLabel / centerLabel / showCenter | Optional | Bipolar side labels |
+
+`phone` needs no config columns — stem alone is enough (no `partial`).
 
 ### Sheet: Options
 
@@ -150,9 +158,11 @@ Two columns: `key`, `value` (one setting per row).
 |--------|----------|--------|
 | questionCode | Yes | Must match Items.code |
 | optionCode | Yes | Unique, e.g. `Q1_O1` |
-| text | Yes | Option label |
-| terminates | Optional | `Y` = screenout when this option is selected |
+| text | Yes | Option / list label |
+| terminates | Optional | `Y` = screenout when this option is selected (choice types) |
 | isExclusive | Optional | Multi-select “none of the above” |
+
+Used for **choice** answers (`single_select` / `multi_select` / `dropdown`), **list labels** (`ranking`, `constant_sum`, `maxdiff`, `textbox_list`, `card_sort`), and **image choice labels** (`image_choice_single` / `image_choice_multi`). Image **files** are not imported — upload in the builder (`IMAGE_ASSETS` review).
 
 **Do not** put `terminates=Y` on options when the rule is “selected *only* this / lacking any of X”. Use **Logic** + `terminationLogic` instead.
 
@@ -162,11 +172,17 @@ Two columns: `key`, `value` (one setting per row).
 |--------|--------|
 | questionCode | Item code the rule hangs on |
 | action | `terminate` or `branch` |
-| optionCodes | Comma-separated option codes |
+| optionCodes | Comma-separated option codes (choice types) |
 | matchMode | `any` (default) or `all` |
 | targetPageCode | Required for `branch` — page_break code or `__start__` |
 | note | Optional cause / builder label |
-| ruleType | Usually `choice` (default) |
+| ruleType | Soft: `choice` / `matrix` / `text` / `date` / `slider` (coerced from question type) |
+| textOperator / textValue / textValue2 | Date, slider, and text rules |
+| matrixRowCode / matrixColumnCodes | Matrix cell rules |
+
+**Supported at runtime (Phase 5):** choice `optionCodes` on single/multi/dropdown; matrix row/col codes on `matrix`; text on `open_text`/`phone`; date/slider value rules on those types.
+
+**Not supported via Excel Logic** (warns `LOGIC_UNSUPPORTED`): bipolar, ranking, constant_sum, maxdiff, card_sort, textbox_list, cascade, nps, star_rating, semantic_diff, image choice. Still out of scope: piping, visibility graphs, termination-block graphs, external redirect rows.
 
 **Combo screenout pattern** (e.g. must use espresso *or* capsule *or* filter):
 
@@ -181,12 +197,26 @@ Terminates when **none** of those options are selected.
 
 | Column | Notes |
 |--------|--------|
-| questionCode | Matrix question code |
-| axis | `row` or `col` |
-| text | Label |
-| code | Optional stable code (`Q8_R1`) for future Logic refs |
+| questionCode | Question code |
+| axis | `row` / `col` (matrix); `left_col` / `right_col` (bipolar); `pair` (semantic_diff) |
+| text | Label (for `pair`: left pole) |
+| rightText | Required when `axis=pair` — right pole |
+| code | Optional stable code (`Q8_R1`) for Logic refs |
 
-If omitted, matrix questions keep builder defaults (warning).
+**Matrix grid:** `row` + `col`. **Bipolar:** `row` + `left_col` + `right_col`; optional Items columns `leftLabel` / `rightLabel` / `centerLabel` / `showCenter`. **Semantic diff:** `axis=pair` with `text` + `rightText`.
+
+If omitted, matrix / bipolar / semantic keep builder defaults (warning).
+
+### Sheet: Cascade (optional)
+
+| Column | Notes |
+|--------|--------|
+| questionCode | Cascade question code |
+| l1 | Level-1 label (required) |
+| l2 | Level-2 label (optional) |
+| l3 | Level-3 label (optional) |
+
+One row per leaf path (or partial path). Duplicate L1/L2 labels under the same parent are deduped. Optional Items columns `level1Label` / `level2Label` / `level3Label` set dropdown captions.
 
 ### Senior authoring (AI / agency)
 
@@ -202,14 +232,56 @@ Workbook sheet **Authoring** encodes judgment rules. Summary:
 
 Canonical keys match the builder (`questionHelpers.js`). Workbook sheet **QuestionTypes** lists every type with text-outline hints.
 
-- **Tier A (full):** `single_select`, `multi_select`, `dropdown`, `open_text`, `matrix` (prefer Matrix sheet for rows/cols), `page_break`, `text_block`
-- **Tier B (partial stub):** `maxdiff`, `semantic_diff`, `bipolar_matrix`, `constant_sum`, `card_sort`, `ranking`, `slider`, `nps`, `star_rating`, `cascade`, `date`, `phone`, `textbox_list`, `image_choice_single`, `image_choice_multi` — stem + type imported; finish setup in builder (warnings shown)
+Tiers: `shared/surveyImport/questionTiers.js`. Phase type groups + non-goals: `shared/surveyImport/excelSheetContract.js`.
+
+- **Tier A (full structure):** all importable types after Phase 7 — choice, open text, matrix, list types, bipolar/semantic, scale/date/phone, cascade, image choice labels, page break, text block
+- **`partial` flag:** set when a type *needs* Options / Matrix / Cascade / typeConfig and that structure is missing — independent of tier (`PARTIAL_TYPE` + type-specific warnings)
+- **Tier B:** reserved / empty (`TIER_B_PARTIAL`) — no stubs after Phase 7 promote
 - **Choice without Options rows:** still imports (pending); warning `CHOICE_OPTIONS` — add options in builder before Live
+- **Image choice:** labels import; binaries stay builder-only (`IMAGE_ASSETS` / `needsImages`)
 - **Soft fields:** blank/invalid `ruleType`, `matchMode`, unknown `questionType`, messy codes are coerced (defaults / `open_text`) with warnings — import should not 422 on AI workbook noise
 - **Legacy JSON aliases** (normalized on import): `max_diff` → `maxdiff`, `semantic_differential` → `semantic_diff`, `bipolar` → `bipolar_matrix`, `image_choice` → `image_choice_single`
-- **Images:** no binary image import; add images in the builder after import
 
 `settings.onePerPage` in JSON/workbook import inserts page breaks between questions when enabled.
+
+**Create import always lands `pending_review`.** Human QA stays required for every fidelity phase.
+
+### Excel fidelity — non-goals
+
+Excel / schema v1 import is **survey structure**, not filled fieldwork. Unless product expands scope, do **not** add: binary images; full piping or visibility graphs; termination-block multi-condition graphs; respondent answer data.
+
+### Excel sheet contracts (Phase 0)
+
+| Sheet | Status | Role |
+|-------|--------|------|
+| Survey | Required | Key/value survey meta + settings |
+| Items | Required | Item codes, types, stems, logic modes |
+| Options | Required | Choice answers; also list labels for ranking / constant_sum / maxdiff / textbox_list / card_sort |
+| Logic | Optional | Terminate / branch rules (choice + matrix codes) |
+| Matrix | Optional | Matrix rows/cols; bipolar `left_col`/`right_col`; semantic `pair` + `rightText` |
+| Cascade | Optional | `l1` / `l2` / `l3` tree for cascading dropdowns |
+| README / Authoring / QuestionTypes | Reference | Humans + AI |
+
+Column details stay in §5 sheet tables above (do not duplicate in JS until a parser/template reads them).
+
+### Excel fidelity roadmap
+
+| Phase | Goal | Done when |
+|-------|------|-----------|
+| **0** | Baseline | Stub map + non-goals + Phase 1+ todo tests — **done** |
+| **1** | List types via Options | `ranking`, `constant_sum`, `maxdiff`, `textbox_list`, `card_sort` real labels; clear `partial` when Options present — **done** |
+| **2** | Grid / scale | `bipolar_matrix` + `semantic_diff` real axes/pairs — **done** |
+| **3** | Items typeConfig | `slider` / `nps` / `star_rating` / `date` / `phone` — **done** |
+| **4** | Cascade tree | 3-level tree without builder paste — **done** |
+| **5** | Logic parity (structure only) | Supported Logic round-trips; unsupported warn — **done** |
+| **6** | Image labels only | Labels/flags; images builder-only — **done** |
+| **7** | Promote tiers | All importable types Tier A; `partial` = missing structure; template + docs match — **done** |
+
+**Order:** 0 → 1 → 2 → 3 → 5 (choice/matrix) → 4 → 6 → 7.
+
+**Tests:** `scripts/tests/unit/survey-import-phase-roadmap.test.mjs` + `scripts/tests/fixtures/survey-import/`. Remove `{ todo: true }` when implementing that phase.
+
+**Implementation rule:** KISS/DRY — reuse `buildItems` / Options / Matrix paths; no parallel import stacks; delete stub-phase rows and `partial` flags as types graduate; no speculative sheets/columns in code until that phase needs them.
 
 ---
 
@@ -338,7 +410,7 @@ Used by the ReScope UI (`VITE_USE_API=true`):
 10. [ ] Set **Live** → public preview works.
 11. [ ] Claude MCP (public HTTPS URL or tunnel) → `create_preview_survey` → open `builderUrl`.
 
-**Automated:** `npm run test:survey-import` (unit + integration; integration needs API on `PORT` from `.env`).
+**Automated:** `npm run test:survey-import` (unit + integration; integration needs API on `PORT` from `.env`). Unit coverage includes sheet contracts / Phase 0 roadmap (`survey-import-phase-roadmap.test.mjs`) and workbook Logic fixtures.
 
 ---
 

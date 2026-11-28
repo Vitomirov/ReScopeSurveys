@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "survey": { "title": "Phase 2 bipolar / semantic fixture" },
+  "items": [
+    {
+      "code": "BP1",
+      "itemType": "question",
+      "questionType": "bipolar_matrix",
+      "text": "Agreement with each statement",
+      "matrixRows": [
+        { "code": "BP1_R1", "text": "The product is easy to use" },
+        { "code": "BP1_R2", "text": "The product is good value" }
+      ],
+      "matrixLeftColumns": [
+        { "code": "BP1_L1", "text": "Strongly Disagree" },
+        { "code": "BP1_L2", "text": "Disagree" }
+      ],
+      "matrixRightColumns": [
+        { "code": "BP1_RGT1", "text": "Agree" },
+        { "code": "BP1_RGT2", "text": "Strongly Agree" }
+      ],
+      "bipolarMeta": {
+        "leftLabel": "Negative",
+        "rightLabel": "Positive",
+        "showCenter": true,
+        "centerLabel": "Neutral"
+      }
+    },
+    {
+      "code": "SD1",
+      "itemType": "question",
+      "questionType": "semantic_diff",
+      "text": "Brand perception",
+      "semanticPairs": [
+        { "code": "SD1_P1", "leftLabel": "Cheap", "rightLabel": "Premium" },
+        { "code": "SD1_P2", "leftLabel": "Boring", "rightLabel": "Exciting" }
+      ]
+    }
+  ]
+}

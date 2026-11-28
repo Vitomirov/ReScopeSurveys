@@ -1,5 +1,6 @@
 /** Question type tiers for survey import (shared client + server). */
 
+/** Fully supported for Excel/JSON structure import (Phase 7). */
 export const TIER_A_FULL = new Set([
   'single_select',
   'multi_select',
@@ -8,25 +9,28 @@ export const TIER_A_FULL = new Set([
   'matrix',
   'page_break',
   'text_block',
-])
-
-export const TIER_B_PARTIAL = new Set([
-  'maxdiff',
-  'semantic_diff',
-  'bipolar_matrix',
-  'constant_sum',
-  'card_sort',
   'ranking',
+  'constant_sum',
+  'maxdiff',
+  'textbox_list',
+  'card_sort',
+  'bipolar_matrix',
+  'semantic_diff',
   'slider',
   'nps',
   'star_rating',
-  'cascade',
   'date',
   'phone',
-  'textbox_list',
+  'cascade',
   'image_choice_single',
   'image_choice_multi',
 ])
+
+/**
+ * Reserved for future stubs. Empty after Phase 7 promote.
+ * Keep the export so older docs/tests can import the name.
+ */
+export const TIER_B_PARTIAL = new Set([])
 
 /** Legacy / AI payloads → builder questionType keys */
 export const IMPORT_QUESTION_TYPE_ALIASES = {
@@ -42,6 +46,7 @@ export function normalizeImportQuestionType(questionType) {
   return IMPORT_QUESTION_TYPE_ALIASES[key] || key
 }
 
+/** Image choice types — labels import; binaries stay builder-only. */
 export const TIER_C_IMAGE = new Set(['image_choice_single', 'image_choice_multi'])
 
 export const IMPORT_PENDING_STATUS = 'pending_review'

@@ -1,5 +1,8 @@
 import * as XLSX from 'xlsx'
 import { parseYesNo, splitSurveySheetFlat } from '../../../../../shared/surveyImport/workbookSettings.js'
+import { MATRIX_AXES_ALL } from '../../../../../shared/surveyImport/excelSheetContract.js'
+
+const MATRIX_AXIS_SET = new Set(MATRIX_AXES_ALL)
 
 function sheetToRows(wb, name) {
   const sheet = wb.Sheets[name]
@@ -56,13 +59,122 @@ function parseMatrix(matrixRows) {
     const axis = String(cell(row, 'axis', 'Axis')).trim().toLowerCase()
     const text = String(cell(row, 'text', 'Text')).trim()
     const code = String(cell(row, 'code', 'Code')).trim()
-    if (!text || (axis !== 'row' && axis !== 'col' && axis !== 'column')) continue
-    if (!byQuestion.has(qCode)) byQuestion.set(qCode, { rows: [], columns: [] })
+    const rightText = String(cell(row, 'rightText', 'RightText', 'rightLabel', 'RightLabel')).trim()
+    if (!MATRIX_AXIS_SET.has(axis)) continue
+    if (!byQuestion.has(qCode)) {
+      byQuestion.set(qCode, {
+        rows: [],
+        columns: [],
+        leftColumns: [],
+        rightColumns: [],
+        pairs: [],
+      })
+    }
+    const bucket = byQuestion.get(qCode)
+    if (axis === 'pair') {
+      if (!text || !rightText) continue
+      bucket.pairs.push({
+        leftLabel: text,
+        rightLabel: rightText,
+        ...(code ? { code } : {}),
+      })
+      continue
+    }
+    if (!text) continue
     const entry = { text, ...(code ? { code } : {}) }
-    if (axis === 'row') byQuestion.get(qCode).rows.push(entry)
-    else byQuestion.get(qCode).columns.push(entry)
+    if (axis === 'row') bucket.rows.push(entry)
+    else if (axis === 'left_col') bucket.leftColumns.push(entry)
+    else if (axis === 'right_col') bucket.rightColumns.push(entry)
+    else bucket.columns.push(entry) // col | column
   }
   return byQuestion
+}
+
+function parseBipolarMeta(row) {
+  const leftLabel = String(cell(row, 'leftLabel', 'LeftLabel')).trim()
+  const rightLabel = String(cell(row, 'rightLabel', 'RightLabel')).trim()
+  const centerLabel = String(cell(row, 'centerLabel', 'CenterLabel')).trim()
+  const showCenterRaw = cell(row, 'showCenter', 'ShowCenter')
+  const leftSelectType = String(cell(row, 'leftSelectType', 'LeftSelectType')).trim().toLowerCase()
+  const rightSelectType = String(cell(row, 'rightSelectType', 'RightSelectType')).trim().toLowerCase()
+  const meta = {}
+  if (leftLabel) meta.leftLabel = leftLabel
+  if (rightLabel) meta.rightLabel = rightLabel
+  if (centerLabel) meta.centerLabel = centerLabel
+  if (String(showCenterRaw).trim() !== '') meta.showCenter = parseYesNo(showCenterRaw)
+  if (leftSelectType === 'single' || leftSelectType === 'multi') meta.leftSelectType = leftSelectType
+  if (rightSelectType === 'single' || rightSelectType === 'multi') meta.rightSelectType = rightSelectType
+  return Object.keys(meta).length ? meta : null
+}
+
+function optionalNumber(row, ...keys) {
+  const raw = cell(row, ...keys)
+  if (String(raw).trim() === '') return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** Phase 3: optional Items columns → typeConfig (slider / nps / star / date). */
+function parseTypeConfig(row) {
+  const cfg = {}
+  const min = optionalNumber(row, 'scaleMin', 'ScaleMin', 'sliderMin', 'SliderMin', 'min')
+  const max = optionalNumber(row, 'scaleMax', 'ScaleMax', 'sliderMax', 'SliderMax', 'max')
+  const step = optionalNumber(row, 'scaleStep', 'ScaleStep', 'sliderStep', 'SliderStep', 'step')
+  if (min != null) cfg.min = min
+  if (max != null) cfg.max = max
+  if (step != null) cfg.step = step
+
+  const minLabel = String(cell(row, 'minLabel', 'MinLabel')).trim()
+  const maxLabel = String(cell(row, 'maxLabel', 'MaxLabel')).trim()
+  const instruction = String(cell(row, 'instruction', 'Instruction')).trim()
+  if (minLabel) cfg.minLabel = minLabel
+  if (maxLabel) cfg.maxLabel = maxLabel
+  if (instruction) cfg.instruction = instruction
+
+  const showNumbers = cell(row, 'showNumbers', 'ShowNumbers')
+  if (String(showNumbers).trim() !== '') cfg.showNumbers = parseYesNo(showNumbers)
+  const showScore = cell(row, 'showScore', 'ShowScore')
+  if (String(showScore).trim() !== '') cfg.showScore = parseYesNo(showScore)
+
+  const stars = optionalNumber(row, 'stars', 'Stars')
+  if (stars != null) cfg.stars = Math.round(stars)
+  const allowHalf = cell(row, 'allowHalf', 'AllowHalf')
+  if (String(allowHalf).trim() !== '') cfg.allowHalf = parseYesNo(allowHalf)
+  const icon = String(cell(row, 'ratingIcon', 'RatingIcon', 'icon', 'Icon')).trim().toLowerCase()
+  if (icon === 'star' || icon === 'heart' || icon === 'thumb') cfg.icon = icon
+
+  const format = String(cell(row, 'dateFormat', 'DateFormat', 'format', 'Format')).trim()
+  if (format) cfg.format = format
+  const minDate = String(cell(row, 'minDate', 'MinDate')).trim()
+  const maxDate = String(cell(row, 'maxDate', 'MaxDate')).trim()
+  if (minDate) cfg.minDate = minDate
+  if (maxDate) cfg.maxDate = maxDate
+
+  return Object.keys(cfg).length ? cfg : null
+}
+
+/** Cascade sheet: questionCode + l1 / l2 / l3 (aliases level1…). */
+function parseCascade(cascadeRows) {
+  const byQuestion = new Map()
+  for (const row of cascadeRows || []) {
+    const qCode = String(cell(row, 'questionCode', 'QuestionCode')).trim()
+    if (!qCode) continue
+    const l1 = String(cell(row, 'l1', 'L1', 'level1', 'Level1')).trim()
+    const l2 = String(cell(row, 'l2', 'L2', 'level2', 'Level2')).trim()
+    const l3 = String(cell(row, 'l3', 'L3', 'level3', 'Level3')).trim()
+    if (!l1) continue
+    if (!byQuestion.has(qCode)) byQuestion.set(qCode, [])
+    byQuestion.get(qCode).push({ l1, ...(l2 ? { l2 } : {}), ...(l3 ? { l3 } : {}) })
+  }
+  return byQuestion
+}
+
+function parseCascadeLevelLabels(row) {
+  const a = String(cell(row, 'level1Label', 'Level1Label', 'cascadeLevel1')).trim()
+  const b = String(cell(row, 'level2Label', 'Level2Label', 'cascadeLevel2')).trim()
+  const c = String(cell(row, 'level3Label', 'Level3Label', 'cascadeLevel3')).trim()
+  if (!a && !b && !c) return null
+  return [a || 'Level 1', b || 'Level 2', c || 'Level 3']
 }
 
 function parseLogic(logicRows, warnings) {
@@ -117,6 +229,7 @@ export function parseWorkbookBuffer(buffer) {
   const itemRows = sheetToRows(wb, 'Items') || []
   const optionsByQuestion = parseOptions(sheetToRows(wb, 'Options'))
   const matrixByQuestion = parseMatrix(sheetToRows(wb, 'Matrix'))
+  const cascadeByQuestion = parseCascade(sheetToRows(wb, 'Cascade'))
   const logicByQuestion = parseLogic(sheetToRows(wb, 'Logic'), warnings)
 
   const items = []
@@ -170,6 +283,20 @@ export function parseWorkbookBuffer(buffer) {
       const matrix = matrixByQuestion.get(code)
       if (matrix?.rows?.length) item.matrixRows = matrix.rows
       if (matrix?.columns?.length) item.matrixColumns = matrix.columns
+      if (matrix?.leftColumns?.length) item.matrixLeftColumns = matrix.leftColumns
+      if (matrix?.rightColumns?.length) item.matrixRightColumns = matrix.rightColumns
+      if (matrix?.pairs?.length) item.semanticPairs = matrix.pairs
+
+      const bipolarMeta = parseBipolarMeta(row)
+      if (bipolarMeta) item.bipolarMeta = bipolarMeta
+
+      const typeConfig = parseTypeConfig(row)
+      if (typeConfig) item.typeConfig = typeConfig
+
+      const cascadeRows = cascadeByQuestion.get(code)
+      if (cascadeRows?.length) item.cascadeRows = cascadeRows
+      const cascadeLevelLabels = parseCascadeLevelLabels(row)
+      if (cascadeLevelLabels) item.cascadeLevelLabels = cascadeLevelLabels
 
       const logic = logicByQuestion.get(code)
       if (logic?.length) {

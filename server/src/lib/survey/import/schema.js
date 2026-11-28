@@ -42,6 +42,21 @@ const matrixLabelSchema = z.object({
   code: z.string().regex(codeRegex).optional(),
 })
 
+const semanticPairSchema = z.object({
+  leftLabel: z.string().min(1),
+  rightLabel: z.string().min(1),
+  code: z.string().regex(codeRegex).optional(),
+})
+
+const bipolarMetaSchema = z.object({
+  leftLabel: optionalString,
+  rightLabel: optionalString,
+  centerLabel: optionalString,
+  showCenter: z.boolean().optional(),
+  leftSelectType: z.enum(['single', 'multi']).optional(),
+  rightSelectType: z.enum(['single', 'multi']).optional(),
+}).optional()
+
 const importRuleSchema = z.object({
   optionCodes: z.array(z.string().regex(codeRegex)).optional(),
   matchMode: softEnum(MATCH_MODES, 'any'),
@@ -74,6 +89,19 @@ const importItemSchema = z.object({
   branchRules: z.array(importRuleSchema).optional(),
   matrixRows: z.array(matrixLabelSchema).optional(),
   matrixColumns: z.array(matrixLabelSchema).optional(),
+  matrixLeftColumns: z.array(matrixLabelSchema).optional(),
+  matrixRightColumns: z.array(matrixLabelSchema).optional(),
+  bipolarMeta: bipolarMetaSchema,
+  semanticPairs: z.array(semanticPairSchema).optional(),
+  /** Phase 3: slider / nps / star / date fields from Items columns */
+  typeConfig: z.record(z.unknown()).optional(),
+  /** Phase 4: Cascade sheet rows + optional level labels */
+  cascadeRows: z.array(z.object({
+    l1: z.string().min(1),
+    l2: z.string().optional(),
+    l3: z.string().optional(),
+  })).optional(),
+  cascadeLevelLabels: z.array(z.string()).length(3).optional(),
 })
 
 export const importPayloadSchema = z.object({
@@ -225,6 +253,67 @@ function sanitizeImportItem(item, warnings) {
   }
   if (Array.isArray(base.matrixColumns)) {
     base.matrixColumns = base.matrixColumns.map(sanitizeMatrixLabel).filter(Boolean)
+  }
+  if (Array.isArray(base.matrixLeftColumns)) {
+    base.matrixLeftColumns = base.matrixLeftColumns.map(sanitizeMatrixLabel).filter(Boolean)
+  }
+  if (Array.isArray(base.matrixRightColumns)) {
+    base.matrixRightColumns = base.matrixRightColumns.map(sanitizeMatrixLabel).filter(Boolean)
+  }
+  if (Array.isArray(base.semanticPairs)) {
+    base.semanticPairs = base.semanticPairs
+      .map(pair => {
+        if (!pair || typeof pair !== 'object') return null
+        const leftLabel = String(pair.leftLabel ?? '').trim()
+        const rightLabel = String(pair.rightLabel ?? '').trim()
+        if (!leftLabel || !rightLabel) return null
+        const out = { leftLabel, rightLabel }
+        if (pair.code != null && String(pair.code).trim() !== '') {
+          const c = coerceImportCode(pair.code)
+          if (c) out.code = c
+        }
+        return out
+      })
+      .filter(Boolean)
+  }
+  if (base.bipolarMeta && typeof base.bipolarMeta === 'object') {
+    const meta = stripNullFields(base.bipolarMeta)
+    if (meta.leftSelectType && meta.leftSelectType !== 'single' && meta.leftSelectType !== 'multi') {
+      delete meta.leftSelectType
+    }
+    if (meta.rightSelectType && meta.rightSelectType !== 'single' && meta.rightSelectType !== 'multi') {
+      delete meta.rightSelectType
+    }
+    if (Object.keys(meta).length) base.bipolarMeta = meta
+    else delete base.bipolarMeta
+  }
+  if (base.typeConfig && typeof base.typeConfig === 'object' && !Array.isArray(base.typeConfig)) {
+    const cfg = stripNullFields(base.typeConfig)
+    if (Object.keys(cfg).length) base.typeConfig = cfg
+    else delete base.typeConfig
+  } else {
+    delete base.typeConfig
+  }
+  if (Array.isArray(base.cascadeRows)) {
+    base.cascadeRows = base.cascadeRows
+      .map(row => {
+        if (!row || typeof row !== 'object') return null
+        const l1 = String(row.l1 ?? '').trim()
+        if (!l1) return null
+        const out = { l1 }
+        const l2 = String(row.l2 ?? '').trim()
+        const l3 = String(row.l3 ?? '').trim()
+        if (l2) out.l2 = l2
+        if (l3) out.l3 = l3
+        return out
+      })
+      .filter(Boolean)
+    if (!base.cascadeRows.length) delete base.cascadeRows
+  }
+  if (Array.isArray(base.cascadeLevelLabels)) {
+    const labels = base.cascadeLevelLabels.map(l => String(l ?? '').trim()).filter(Boolean)
+    if (labels.length === 3) base.cascadeLevelLabels = labels
+    else delete base.cascadeLevelLabels
   }
 
   if (base.navigationLockSeconds != null) {

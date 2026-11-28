@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "survey": { "title": "Phase 6 image choice fixture" },
+  "items": [
+    {
+      "code": "IMG1",
+      "itemType": "question",
+      "questionType": "image_choice_single",
+      "text": "Which pack do you prefer?",
+      "options": [
+        { "code": "IMG1_O1", "text": "Pack A", "terminates": false },
+        { "code": "IMG1_O2", "text": "Pack B", "terminates": true }
+      ]
+    },
+    {
+      "code": "IMG2",
+      "itemType": "question",
+      "questionType": "image_choice_multi",
+      "text": "Select all that apply",
+      "options": [
+        { "code": "IMG2_O1", "text": "Red" },
+        { "code": "IMG2_O2", "text": "Blue", "isExclusive": true }
+      ]
+    }
+  ]
+}

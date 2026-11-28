@@ -1,6 +1,28 @@
 import { randomUUID } from 'node:crypto'
-import { tierForQuestionType, TIER_C_IMAGE } from '../../../../../shared/surveyImport/questionTiers.js'
+import { tierForQuestionType } from '../../../../../shared/surveyImport/questionTiers.js'
+import {
+  PHASE1_LIST_TYPES,
+  PHASE2_GRID_TYPES,
+  PHASE3_CONFIG_TYPES,
+  PHASE4_CASCADE_TYPES,
+  PHASE6_IMAGE_TYPES,
+} from '../../../../../shared/surveyImport/excelSheetContract.js'
+import { buildTreeFromRows } from '../../../../../shared/surveyImport/cascadeTree.js'
+import {
+  coerceImportRuleType,
+  warnImportLogicRules,
+} from '../../../../../shared/surveyImport/logicImportSupport.js'
 import { createQuestionConfigBundle } from '../../../../../shared/survey/questionConfigDefaults.js'
+
+/** Options sheet / outline labels → list-type configs (not choice `options`). */
+const LIST_LABEL_TYPES = new Set(PHASE1_LIST_TYPES)
+const GRID_STRUCTURE_TYPES = new Set(PHASE2_GRID_TYPES)
+const SCALE_CONFIG_TYPES = new Set(PHASE3_CONFIG_TYPES)
+const CASCADE_TYPES = new Set(PHASE4_CASCADE_TYPES)
+const IMAGE_LABEL_TYPES = new Set(PHASE6_IMAGE_TYPES)
+
+const DATE_FORMATS = new Set(['inherit', 'MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY-MM-DD'])
+const STAR_ICONS = new Set(['star', 'heart', 'thumb'])
 
 function baseVisibility() {
   return { enabled: false, mode: 'show_if', conditions: [] }
@@ -75,17 +97,23 @@ function resolveOptionIds(optionCodes, codeToId, questionCode, warnings) {
   return ids
 }
 
-function mapImportRules(rawRules, codeToId, questionCode, warnings, { requireTarget = false } = {}) {
+function mapImportRules(rawRules, codeToId, questionCode, warnings, {
+  requireTarget = false,
+  questionType = '',
+} = {}) {
   if (!rawRules?.length) return []
   return rawRules.map(raw => {
+    const ruleType = coerceImportRuleType(questionType, raw)
     const rule = {
       id: randomUUID(),
-      ruleType: raw.ruleType || 'choice',
+      ruleType,
       matchMode: raw.matchMode === 'all' ? 'all' : 'any',
       optionIds: resolveOptionIds(raw.optionCodes, codeToId, questionCode, warnings),
       matrixRowId: '',
       matrixColumnIds: [],
-      textOperator: raw.textOperator || 'contains',
+      textOperator: raw.textOperator || (
+        ruleType === 'date' || ruleType === 'slider' ? 'eq' : 'contains'
+      ),
       textValue: raw.textValue || '',
       textValue2: raw.textValue2 || '',
       note: raw.note || '',
@@ -130,18 +158,21 @@ function mapImportRules(rawRules, codeToId, questionCode, warnings, { requireTar
   })
 }
 
+function labeledId(entry, codeToId) {
+  const id = (entry.code && codeToId.get(entry.code)) || randomUUID()
+  if (entry.code) codeToId.set(entry.code, id)
+  return id
+}
+
+function mapTextLabels(entries, codeToId) {
+  return (entries || []).map(e => ({ id: labeledId(e, codeToId), text: e.text }))
+}
+
 function applyMatrixLabels(q, raw, codeToId) {
+  if (raw.questionType !== 'matrix') return false
   if (!raw.matrixRows?.length && !raw.matrixColumns?.length) return false
-  const rows = (raw.matrixRows || []).map(r => {
-    const id = (r.code && codeToId.get(r.code)) || randomUUID()
-    if (r.code) codeToId.set(r.code, id)
-    return { id, text: r.text }
-  })
-  const columns = (raw.matrixColumns || []).map(c => {
-    const id = (c.code && codeToId.get(c.code)) || randomUUID()
-    if (c.code) codeToId.set(c.code, id)
-    return { id, text: c.text }
-  })
+  const rows = mapTextLabels(raw.matrixRows, codeToId)
+  const columns = mapTextLabels(raw.matrixColumns, codeToId)
   q.matrixConfig = {
     ...q.matrixConfig,
     rows: rows.length ? rows : q.matrixConfig.rows,
@@ -150,12 +181,228 @@ function applyMatrixLabels(q, raw, codeToId) {
   return true
 }
 
+function applyBipolarLabels(q, raw, codeToId) {
+  if (raw.questionType !== 'bipolar_matrix') return false
+  const rows = mapTextLabels(raw.matrixRows, codeToId)
+  const leftColumns = mapTextLabels(raw.matrixLeftColumns, codeToId)
+  const rightColumns = mapTextLabels(raw.matrixRightColumns, codeToId)
+  if (!rows.length && !leftColumns.length && !rightColumns.length) return false
+
+  const meta = raw.bipolarMeta || {}
+  q.bipolarConfig = {
+    ...q.bipolarConfig,
+    rows: rows.length ? rows : q.bipolarConfig.rows,
+    leftColumns: leftColumns.length ? leftColumns : q.bipolarConfig.leftColumns,
+    rightColumns: rightColumns.length ? rightColumns : q.bipolarConfig.rightColumns,
+    ...(meta.leftLabel != null ? { leftLabel: meta.leftLabel } : {}),
+    ...(meta.rightLabel != null ? { rightLabel: meta.rightLabel } : {}),
+    ...(meta.centerLabel != null ? { centerLabel: meta.centerLabel } : {}),
+    ...(meta.showCenter != null ? { showCenter: Boolean(meta.showCenter) } : {}),
+    ...(meta.leftSelectType ? { leftSelectType: meta.leftSelectType } : {}),
+    ...(meta.rightSelectType ? { rightSelectType: meta.rightSelectType } : {}),
+  }
+  return rows.length > 0 && (leftColumns.length > 0 || rightColumns.length > 0)
+}
+
+function applySemanticPairs(q, raw, codeToId) {
+  if (raw.questionType !== 'semantic_diff') return false
+  if (!raw.semanticPairs?.length) return false
+  q.semanticDiffConfig = {
+    ...q.semanticDiffConfig,
+    rows: raw.semanticPairs.map(p => ({
+      id: labeledId(p, codeToId),
+      leftLabel: p.leftLabel,
+      rightLabel: p.rightLabel,
+    })),
+  }
+  return true
+}
+
+function hasTypeConfig(raw) {
+  return raw.typeConfig && typeof raw.typeConfig === 'object' && Object.keys(raw.typeConfig).length > 0
+}
+
+/** Phone has no type settings — stem is enough. Others need typeConfig fields. */
+function isScaleConfigReady(raw) {
+  if (!SCALE_CONFIG_TYPES.has(raw.questionType)) return false
+  if (raw.questionType === 'phone') return true
+  return hasTypeConfig(raw)
+}
+
+function isCascadeReady(raw) {
+  return CASCADE_TYPES.has(raw.questionType) && raw.cascadeRows?.length > 0
+}
+
+function applyCascadeTree(q, raw) {
+  if (!isCascadeReady(raw)) return false
+  const makeItem = (label, level, parentId) => ({
+    id: randomUUID(),
+    label,
+    level,
+    parentId,
+  })
+  const items = buildTreeFromRows(raw.cascadeRows, makeItem, [], true)
+  if (!items.length) return false
+  q.cascadeConfig = {
+    ...q.cascadeConfig,
+    items,
+    ...(Array.isArray(raw.cascadeLevelLabels) && raw.cascadeLevelLabels.length === 3
+      ? { levelLabels: raw.cascadeLevelLabels }
+      : {}),
+  }
+  return true
+}
+
+function applyScaleTypeConfig(q, raw) {
+  if (!SCALE_CONFIG_TYPES.has(raw.questionType)) return false
+  if (raw.questionType === 'phone') return true
+  if (!hasTypeConfig(raw)) return false
+  const cfg = raw.typeConfig
+
+  if (raw.questionType === 'slider') {
+    const min = cfg.min != null ? Number(cfg.min) : q.sliderConfig.min
+    const max = cfg.max != null ? Number(cfg.max) : q.sliderConfig.max
+    const step = cfg.step != null ? Number(cfg.step) : q.sliderConfig.step
+    const patch = {
+      ...q.sliderConfig,
+      min: Number.isFinite(min) ? min : q.sliderConfig.min,
+      max: Number.isFinite(max) ? max : q.sliderConfig.max,
+      step: Number.isFinite(step) && step > 0 ? step : q.sliderConfig.step,
+    }
+    if (cfg.showNumbers != null) patch.showNumbers = Boolean(cfg.showNumbers)
+    if (cfg.instruction != null) patch.instruction = String(cfg.instruction)
+    if (cfg.minLabel != null || cfg.maxLabel != null) {
+      patch.labels = [
+        { id: randomUUID(), value: patch.min, label: cfg.minLabel != null ? String(cfg.minLabel) : '' },
+        { id: randomUUID(), value: patch.max, label: cfg.maxLabel != null ? String(cfg.maxLabel) : '' },
+      ]
+    }
+    q.sliderConfig = patch
+    return true
+  }
+
+  if (raw.questionType === 'nps') {
+    q.npsConfig = {
+      ...q.npsConfig,
+      ...(cfg.minLabel != null ? { minLabel: String(cfg.minLabel) } : {}),
+      ...(cfg.maxLabel != null ? { maxLabel: String(cfg.maxLabel) } : {}),
+      ...(cfg.instruction != null ? { instruction: String(cfg.instruction) } : {}),
+      ...(cfg.showScore != null ? { showScore: Boolean(cfg.showScore) } : {}),
+    }
+    return true
+  }
+
+  if (raw.questionType === 'star_rating') {
+    const stars = cfg.stars != null ? Math.round(Number(cfg.stars)) : q.starRatingConfig.stars
+    const icon = String(cfg.icon || '').toLowerCase()
+    q.starRatingConfig = {
+      ...q.starRatingConfig,
+      stars: Number.isFinite(stars) && stars > 0 ? stars : q.starRatingConfig.stars,
+      ...(cfg.allowHalf != null ? { allowHalf: Boolean(cfg.allowHalf) } : {}),
+      ...(STAR_ICONS.has(icon) ? { icon } : {}),
+      ...(cfg.minLabel != null ? { minLabel: String(cfg.minLabel) } : {}),
+      ...(cfg.maxLabel != null ? { maxLabel: String(cfg.maxLabel) } : {}),
+      ...(cfg.instruction != null ? { instruction: String(cfg.instruction) } : {}),
+    }
+    return true
+  }
+
+  if (raw.questionType === 'date') {
+    const format = String(cfg.format || '').trim()
+    q.dateConfig = {
+      ...q.dateConfig,
+      ...(DATE_FORMATS.has(format) ? { format } : {}),
+      ...(cfg.minDate != null ? { minDate: String(cfg.minDate) } : {}),
+      ...(cfg.maxDate != null ? { maxDate: String(cfg.maxDate) } : {}),
+    }
+    return true
+  }
+
+  return false
+}
+
+function optionRuntimeId(opt, codeToId) {
+  return labeledId(opt, codeToId)
+}
+
+/** Map import `options` into ranking / constant_sum / maxdiff / textbox_list / card_sort configs. */
+function applyListLabels(q, raw, codeToId) {
+  if (!LIST_LABEL_TYPES.has(raw.questionType) || !raw.options?.length) return false
+  const opts = raw.options
+
+  if (raw.questionType === 'ranking') {
+    q.rankingConfig = {
+      ...q.rankingConfig,
+      items: opts.map(o => ({ id: optionRuntimeId(o, codeToId), text: o.text })),
+    }
+    return true
+  }
+  if (raw.questionType === 'constant_sum') {
+    q.constantSumConfig = {
+      ...q.constantSumConfig,
+      items: opts.map(o => ({ id: optionRuntimeId(o, codeToId), label: o.text })),
+    }
+    return true
+  }
+  if (raw.questionType === 'maxdiff') {
+    q.maxDiffConfig = {
+      ...q.maxDiffConfig,
+      items: opts.map(o => ({ id: optionRuntimeId(o, codeToId), text: o.text })),
+    }
+    return true
+  }
+  if (raw.questionType === 'textbox_list') {
+    q.textboxListConfig = {
+      ...q.textboxListConfig,
+      rows: opts.map(o => ({ id: optionRuntimeId(o, codeToId), label: o.text })),
+    }
+    return true
+  }
+  if (raw.questionType === 'card_sort') {
+    q.cardSortConfig = {
+      ...q.cardSortConfig,
+      cards: opts.map(o => ({
+        id: optionRuntimeId(o, codeToId),
+        text: o.text,
+        description: '',
+      })),
+    }
+    return true
+  }
+  return false
+}
+
+/** Phase 6: Options → image choice labels (no binary images). */
+function applyImageChoiceLabels(q, raw, codeToId) {
+  if (!IMAGE_LABEL_TYPES.has(raw.questionType) || !raw.options?.length) return false
+  const placeholder = q.imageChoiceConfig?.imageOptions?.[0]?.openText?.placeholder || 'Please specify'
+  q.imageChoiceConfig = {
+    ...q.imageChoiceConfig,
+    imageOptions: raw.options.map(o => ({
+      id: optionRuntimeId(o, codeToId),
+      text: o.text,
+      image: null,
+      imageAlt: '',
+      terminates: Boolean(o.terminates),
+      isExclusive: Boolean(o.isExclusive),
+      openText: { enabled: false, placeholder },
+    })),
+  }
+  return true
+}
+
 export function buildRuntimeItems(importItems, codeToId, { warnings = [] } = {}) {
   const out = []
 
-  // Pre-register matrix label codes so Logic can resolve them when building rules
+  // Pre-register matrix / bipolar / semantic codes so Logic can resolve them
   for (const raw of importItems) {
-    for (const label of [...(raw.matrixRows || []), ...(raw.matrixColumns || [])]) {
+    for (const label of [
+      ...(raw.matrixRows || []),
+      ...(raw.matrixColumns || []),
+      ...(raw.matrixLeftColumns || []),
+      ...(raw.matrixRightColumns || []),
+      ...(raw.semanticPairs || []),
+    ]) {
       if (label.code && !codeToId.has(label.code)) {
         codeToId.set(label.code, randomUUID())
       }
@@ -226,7 +473,25 @@ export function buildRuntimeItems(importItems, codeToId, { warnings = [] } = {})
     if (raw.itemType !== 'question') continue
 
     const tier = tierForQuestionType(raw.questionType)
-    const partial = tier === 'B' || (tier === 'C' && !TIER_C_IMAGE.has(raw.questionType))
+    const qt = raw.questionType
+    const listLabelsReady = LIST_LABEL_TYPES.has(qt) && raw.options?.length > 0
+    const imageLabelsReady = IMAGE_LABEL_TYPES.has(qt) && raw.options?.length > 0
+    const bipolarReady = qt === 'bipolar_matrix'
+      && raw.matrixRows?.length
+      && (raw.matrixLeftColumns?.length || raw.matrixRightColumns?.length)
+    const semanticReady = qt === 'semantic_diff' && raw.semanticPairs?.length > 0
+    const gridReady = bipolarReady || semanticReady
+    const scaleReady = isScaleConfigReady(raw)
+    const cascadeReady = isCascadeReady(raw)
+    // Incomplete structure → partial (Tier A after Phase 7; not based on Tier B)
+    const needsStructure = LIST_LABEL_TYPES.has(qt)
+      || IMAGE_LABEL_TYPES.has(qt)
+      || GRID_STRUCTURE_TYPES.has(qt)
+      || CASCADE_TYPES.has(qt)
+      || (SCALE_CONFIG_TYPES.has(qt) && qt !== 'phone')
+    const structureReady = listLabelsReady || imageLabelsReady || gridReady || cascadeReady
+      || (SCALE_CONFIG_TYPES.has(qt) && scaleReady)
+    const partial = needsStructure && !structureReady
     const q = makeQuestionSkeleton(raw.questionType, raw.text, id, { partial })
 
     q.required = raw.required !== false
@@ -239,7 +504,7 @@ export function buildRuntimeItems(importItems, codeToId, { warnings = [] } = {})
     if (['single_select', 'multi_select', 'dropdown'].includes(raw.questionType)) {
       if (raw.options?.length) {
         q.options = raw.options.map(opt => {
-          const oid = codeToId.get(opt.code) || randomUUID()
+          const oid = optionRuntimeId(opt, codeToId)
           const option = makeOption(opt.text, oid)
           if (opt.terminates) option.terminates = true
           if (opt.isExclusive) option.isExclusive = true
@@ -253,12 +518,58 @@ export function buildRuntimeItems(importItems, codeToId, { warnings = [] } = {})
       }
     }
 
+    applyListLabels(q, raw, codeToId)
+    if (LIST_LABEL_TYPES.has(raw.questionType) && !raw.options?.length) {
+      warnings.push({
+        code: 'LIST_OPTIONS',
+        message: `${raw.code}: add labels on the Options sheet (or finish in the builder) before going Live.`,
+      })
+    }
+
+    if (applyImageChoiceLabels(q, raw, codeToId)) {
+      mergeImportMeta(q, { needsImages: true })
+      warnings.push({
+        code: 'IMAGE_ASSETS',
+        message: `${raw.code}: option labels imported — add images in the builder before going Live (Excel does not import binaries).`,
+      })
+    } else if (IMAGE_LABEL_TYPES.has(raw.questionType) && !raw.options?.length) {
+      warnings.push({
+        code: 'IMAGE_OPTIONS',
+        message: `${raw.code}: add image option labels on the Options sheet (or finish in the builder) before going Live.`,
+      })
+    }
+
     const matrixApplied = applyMatrixLabels(q, raw, codeToId)
     if (raw.questionType === 'matrix' && tier === 'A' && !matrixApplied) {
       mergeImportMeta(q, { needsMatrixReview: true })
       warnings.push({
         code: 'MATRIX_DEFAULTS',
         message: `${raw.code}: matrix uses default rows/columns — confirm labels in the builder.`,
+      })
+    }
+
+    applyBipolarLabels(q, raw, codeToId)
+    applySemanticPairs(q, raw, codeToId)
+    if (GRID_STRUCTURE_TYPES.has(raw.questionType) && !gridReady) {
+      warnings.push({
+        code: 'GRID_STRUCTURE',
+        message: `${raw.code}: add Matrix sheet structure (or finish in the builder) before going Live.`,
+      })
+    }
+
+    applyScaleTypeConfig(q, raw)
+    if (SCALE_CONFIG_TYPES.has(raw.questionType) && raw.questionType !== 'phone' && !hasTypeConfig(raw)) {
+      warnings.push({
+        code: 'SCALE_CONFIG',
+        message: `${raw.code}: set Items typeConfig columns (or finish in the builder) before going Live.`,
+      })
+    }
+
+    applyCascadeTree(q, raw)
+    if (CASCADE_TYPES.has(raw.questionType) && !cascadeReady) {
+      warnings.push({
+        code: 'CASCADE_TREE',
+        message: `${raw.code}: add Cascade sheet rows (l1/l2/l3) or finish in the builder before going Live.`,
       })
     }
 
@@ -279,8 +590,15 @@ export function buildRuntimeItems(importItems, codeToId, { warnings = [] } = {})
       }
     }
 
-    q.terminationRules = mapImportRules(raw.terminationRules, codeToId, raw.code, warnings)
-    q.branchRules = mapImportRules(raw.branchRules, codeToId, raw.code, warnings, { requireTarget: true })
+    q.terminationRules = mapImportRules(raw.terminationRules, codeToId, raw.code, warnings, {
+      questionType: raw.questionType,
+    })
+    q.branchRules = mapImportRules(raw.branchRules, codeToId, raw.code, warnings, {
+      requireTarget: true,
+      questionType: raw.questionType,
+    })
+    warnImportLogicRules(raw.questionType, q.terminationRules, raw.code, warnings)
+    warnImportLogicRules(raw.questionType, q.branchRules, raw.code, warnings)
 
     if (partial) {
       warnings.push({

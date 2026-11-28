@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "survey": { "title": "Phase 5 logic parity fixture" },
+  "items": [
+    {
+      "code": "Q1",
+      "itemType": "question",
+      "questionType": "single_select",
+      "text": "Pick one",
+      "options": [
+        { "code": "Q1_O1", "text": "Yes" },
+        { "code": "Q1_O2", "text": "No" }
+      ],
+      "terminationRules": [
+        { "optionCodes": ["Q1_O2"], "matchMode": "any", "note": "screen No" }
+      ]
+    },
+    {
+      "code": "Q2",
+      "itemType": "question",
+      "questionType": "matrix",
+      "text": "Rate rows",
+      "matrixRows": [
+        { "code": "Q2_R1", "text": "Speed" },
+        { "code": "Q2_R2", "text": "Quality" }
+      ],
+      "matrixColumns": [
+        { "code": "Q2_C1", "text": "Poor" },
+        { "code": "Q2_C2", "text": "Good" }
+      ],
+      "terminationRules": [
+        {
+          "ruleType": "matrix",
+          "matrixRowCode": "Q2_R1",
+          "matrixColumnCodes": ["Q2_C1"],
+          "matchMode": "any"
+        }
+      ]
+    },
+    {
+      "code": "Q3",
+      "itemType": "question",
+      "questionType": "date",
+      "text": "Purchase date",
+      "typeConfig": { "format": "YYYY-MM-DD" },
+      "terminationRules": [
+        { "textOperator": "before", "textValue": "2020-01-01" }
+      ]
+    },
+    {
+      "code": "Q4",
+      "itemType": "question",
+      "questionType": "ranking",
+      "text": "Rank brands",
+      "options": [
+        { "code": "Q4_O1", "text": "A" },
+        { "code": "Q4_O2", "text": "B" }
+      ],
+      "terminationRules": [
+        { "optionCodes": ["Q4_O1"], "matchMode": "any" }
+      ]
+    },
+    {
+      "code": "PB1",
+      "itemType": "page_break"
+    },
+    {
+      "code": "Q5",
+      "itemType": "question",
+      "questionType": "slider",
+      "text": "Score",
+      "typeConfig": { "min": 0, "max": 10 },
+      "branchRules": [
+        { "textOperator": "gte", "textValue": "8", "targetPageCode": "PB1" }
+      ]
+    }
+  ]
+}
