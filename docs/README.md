@@ -8,6 +8,7 @@ Professional documentation for deploying, operating, and maintaining Rescope Sur
 
 | Audience | Start here |
 |----------|------------|
+| **Sales / pricing / partners** — what the product can and cannot do | [context.md](context.md) |
 | **Platform operator** — run the SaaS on a VPS you control | [DEPLOY.md](DEPLOY.md) → [OPERATIONS.md](OPERATIONS.md) |
 | **Developer** — contribute features or fix bugs | [DEVELOPMENT.md](DEVELOPMENT.md) → [ARCHITECTURE.md](ARCHITECTURE.md) |
 | **DevOps / release engineer** — build images and automate delivery | [DOCKER.md](DOCKER.md) → [CI.md](CI.md) |
@@ -22,6 +23,7 @@ Security posture and remediation roadmap: [SECURITY_AUDIT.md](SECURITY_AUDIT.md)
 
 | Guide | Purpose |
 |-------|---------|
+| [context.md](context.md) | Product capabilities, plan gates, honest limits — for presentations and pricing |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System design, infrastructure, tenancy, data model, and how the codebase is organized |
 | [DEPLOY.md](DEPLOY.md) | First-time production deployment on a single VPS (Caddy + Docker) |
 | [OPERATIONS.md](OPERATIONS.md) | Day-2 maintenance — updates, backups, enterprise customers, monitoring, troubleshooting |
