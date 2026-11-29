@@ -5,6 +5,7 @@ import {
   createIntegrationKey,
   revokeIntegrationKey,
 } from '@/api/survey/import'
+import { CopyButton } from '@/components/ui'
 
 export function IntegrationKeysPanel() {
   const [keys, setKeys] = useState([])
@@ -52,6 +53,7 @@ export function IntegrationKeysPanel() {
   const mcpUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/api/integrations/v1/mcp`
     : '/api/integrations/v1/mcp'
+  const bearerValue = newKey ? `Bearer ${newKey}` : ''
 
   return (
     <div className="space-y-4">
@@ -71,13 +73,22 @@ export function IntegrationKeysPanel() {
           MCP URL (must be a public <code className="text-xs">https://</code> host Claude can reach — not{' '}
           <code className="text-xs">localhost</code> unless you use a tunnel):
         </p>
-        <code className="block text-xs break-all bg-white border border-ink-100 rounded px-1.5 py-0.5">{mcpUrl}</code>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <code className="flex-1 text-xs break-all bg-white border border-ink-100 rounded px-1.5 py-0.5 font-mono min-w-0">{mcpUrl}</code>
+          <CopyButton text={mcpUrl} label="Copy URL" />
+        </div>
       </div>
 
       {newKey && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-          <p className="font-semibold text-amber-900 mb-1">Copy this key now</p>
-          <code className="block break-all text-xs bg-white border border-amber-100 rounded p-2">{newKey}</code>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm space-y-2">
+          <p className="font-semibold text-amber-900">Copy this authorization value now</p>
+          <p className="text-xs text-amber-800">
+            Paste the full <code className="font-mono">Bearer …</code> string as the header value in Claude.
+          </p>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-start gap-2">
+            <code className="flex-1 break-all text-xs bg-white border border-amber-100 rounded p-2 font-mono min-w-0">{bearerValue}</code>
+            <CopyButton text={bearerValue} label="Copy Bearer" />
+          </div>
         </div>
       )}
 
