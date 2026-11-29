@@ -323,7 +323,7 @@ POST /api/integrations/v1/mcp
 5. Request headers: `authorization` = `Bearer rsk_live_…` (include the `Bearer ` prefix).
 6. Paste a screening brief; Claude should call `create_preview_survey` and return a `builderUrl` (`{APP_URL}/#/builder/{surveyId}`).
 
-**Tool:** `create_preview_survey` — args include `title`, `items[]` (schema v1), optional `externalId` / survey metadata. Always creates `pending_review`.
+**Tool:** `create_preview_survey` — args include `title`, `items[]` (schema v1: all Tier A ∪ Tier B `questionType` keys, terminate/branch logic, matrix/cascade/typeConfig), optional `externalId` / survey metadata, and `settings` (onePerPage, disableBackButton, showProgressBar, fingerprinting, navigationLockAllPages, screen copy). Always creates `pending_review`.
 
 ### Local testing
 
@@ -416,13 +416,16 @@ Used by the ReScope UI (`VITE_USE_API=true`):
 
 ## 9. AI / MCP prompt hints
 
-When Claude / ChatGPT / Gemini builds a workbook or schema v1 JSON:
+When Claude / ChatGPT / Gemini builds a workbook or schema v1 JSON (including MCP `create_preview_survey`):
 
 - Prefer the Excel template sheets (Survey / Items / Options / Logic / Matrix) or text outline; JSON uses the same item fields.
 - `schemaVersion: 1` only.
 - Follow **Authoring** sheet: only settings and logic the brief needs.
+- **All builder question types** (Tier A ∪ Tier B): `single_select`, `multi_select`, `dropdown`, `open_text`, `date`, `phone`, `matrix`, `bipolar_matrix`, `maxdiff`, `card_sort`, `constant_sum`, `slider`, `nps`, `star_rating`, `ranking`, `textbox_list`, `semantic_diff`, `cascade`, `image_choice_single`, `image_choice_multi`. MCP enumerates the same keys.
 - Screening: simple fails → `terminates: true` / `terminates=Y`; combo multi-select → `terminationLogic: if_none` + Logic/`terminationRules`.
-- Branch targets reference **page break codes** that appear later in `items[]` (`targetPageCode` / `targetPageBreakId`).
+- Skip-to-page: `branchRules` with `targetPageCode` of a later `page_break` (or `__start__`). Only when the brief requires routing.
+- Settings via MCP `settings` / Survey sheet: `onePerPage`, `disableBackButton`, `showProgressBar`, `fingerprinting`, `navigationLockAllPages` (force-stay all pages), per-page `navigationLockSeconds` on page breaks, terminate/complete/closed/redirect copy.
+- Screener defaults: `onePerPage`, `disableBackButton`, fingerprinting on; leave dwell lock blank unless specified.
 - Matrix grids: emit Matrix sheet rows/cols (or `matrixRows` / `matrixColumns` in JSON).
 - Use builder `questionType` keys (`maxdiff`, `semantic_diff`, `bipolar_matrix`, `image_choice_single`, …). Legacy aliases above are accepted.
 - Partial types: still emit `questionType` and `text` so the stub appears in the builder.
