@@ -13,6 +13,7 @@ import {
   fetchSurveyTypes, createSurveyType, updateSurveyTypeApi, deleteSurveyTypeApi,
 } from '@/api/platform/platform'
 import { fetchBillingOverview } from '@/api/platform/billing'
+import { fetchImportCapabilities } from '@/api/survey/import'
 import { canViewBilling } from '@/utils/platform/permissions'
 
 const BrandKitPanel = lazy(() =>
@@ -109,6 +110,7 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
   const [topics,  setTopics]  = useState(() => emptyIfApi(loadTopics))
   const [surveyTypes, setSurveyTypes] = useState(() => emptyIfApi(loadSurveyTypes))
   const [billingOverview, setBillingOverview] = useState(null)
+  const [canSurveyImport, setCanSurveyImport] = useState(false)
   const [tab,     setTab]     = useState('lists')
   const [loadingLists, setLoadingLists] = useState(useApi)
 
@@ -116,14 +118,14 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
 
   const settingsTabs = useMemo(() => {
     let tabs = [...BASE_SETTINGS_TABS]
-    if (billingOverview?.planFeatures?.surveyImport) {
+    if (canSurveyImport) {
       tabs = [...tabs, ['integrations', 'Integration keys']]
     }
     if (canViewBilling(session)) {
       tabs = [...tabs, ['billing', 'Billing']]
     }
     return tabs
-  }, [session, billingOverview?.planFeatures?.surveyImport])
+  }, [session, canSurveyImport])
 
   const loadLists = useCallback(async () => {
     if (!useApi || listsLoaded.current) return
@@ -164,7 +166,14 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
   }, [loadLists])
 
   useEffect(() => {
-    if (!useApi || (tab !== 'billing' && tab !== 'integrations')) return
+    if (!useApi) return
+    fetchImportCapabilities()
+      .then(data => setCanSurveyImport(Boolean(data?.surveyImport)))
+      .catch(() => setCanSurveyImport(false))
+  }, [])
+
+  useEffect(() => {
+    if (!useApi || tab !== 'billing') return
     ensureBillingOverview()
   }, [tab, ensureBillingOverview])
 
