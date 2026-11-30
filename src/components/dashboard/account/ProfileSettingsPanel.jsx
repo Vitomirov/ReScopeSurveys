@@ -112,7 +112,10 @@ export function ProfileSettingsPanel({ session, profile, onSessionUpdate, onProf
       return
     }
 
-    const changingPassword = Boolean(form.newPassword || form.currentPassword || form.confirmPassword)
+    // Only require password fields when the user is actually setting a new
+    // password. Browsers often autofill "current password" next to username —
+    // that must not block avatar/name/username saves.
+    const changingPassword = Boolean(form.newPassword || form.confirmPassword)
     if (changingPassword) {
       if (!form.currentPassword) {
         setError('Enter your current password to set a new one.')
@@ -249,7 +252,7 @@ export function ProfileSettingsPanel({ session, profile, onSessionUpdate, onProf
                 type={showPass ? 'text' : 'password'}
                 value={form.currentPassword}
                 onChange={e => setForm(f => ({ ...f, currentPassword: e.target.value }))}
-                autoComplete="current-password"
+                autoComplete="off"
                 className="input-base py-1.5 text-sm w-full pr-8"
               />
               <button type="button" onClick={() => setShowPass(v => !v)} className="absolute right-2 top-2 text-ink-400 hover:text-ink-600">
