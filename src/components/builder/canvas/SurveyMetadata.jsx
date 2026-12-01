@@ -123,7 +123,7 @@ export function SurveyMetadata({ survey, items = [], dispatch }) {
               type="text"
               value={survey.surveyCode || ''}
               onChange={e => { set('surveyCode', e.target.value.toUpperCase()); validateCode(e.target.value) }}
-              placeholder="e.g. DMR2026172"
+              placeholder="e.g. XYZ2026172"
               className={`input-base text-sm font-mono pr-7 ${codeError ? 'border-rose-400 focus:ring-rose-400' : ''}`}
             />
             {survey.surveyCode && !codeError && (
