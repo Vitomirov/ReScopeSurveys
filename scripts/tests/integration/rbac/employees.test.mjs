@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeApi, provisionOrg, createSurvey, surveyId } from '../../lib/rbacFixtures.mjs'
+import { makeApi, provisionOrg, createSurvey, surveyId, signupApprovedOrg } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')
@@ -80,19 +80,15 @@ test('editor cannot access admin employee endpoints', async () => {
 })
 
 test('admin cannot read employee from another org', async () => {
-  const other = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Other Org ${unique}`,
-      name: 'Other Admin',
-      email: `other_${unique}@test.com`,
-      password: 'testpass123',
-    },
+  const other = await signupApprovedOrg(api, {
+    organizationName: `Other Org ${unique}`,
+    name: 'Other Admin',
+    email: `other_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(other.status, 201)
 
   const res = await api(`/api/admin/employees/${fixtures.editorUserId}`, {
-    token: other.data.token,
+    token: other.token,
   })
   assert.equal(res.status, 404)
 })

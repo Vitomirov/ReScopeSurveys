@@ -47,6 +47,8 @@ export const AUTH_ERRORS = {
   sessionExpired:      'Session expired. Please sign in again.',
   sessionInvalid:      'Session is no longer valid. Please sign in again.',
   forbidden:           'You don\'t have permission to do that.',
+  accessPending:       'Your organization is waiting for platform approval before you can sign in.',
+  signupPending:       'Request submitted. You can sign in after the platform owner approves your organization.',
 }
 
 /** Emailed one-time-link flows: forgot / reset password, accept invite, verify email. */
@@ -164,6 +166,11 @@ export const AUTH_BILLING = {
   searchOrgs:          'Search organizations…',
   noOrgs:              'No organizations yet',
   platformEmptyHint:   'Customer organizations will appear here once they sign up.',
+  accessPending:       'Pending approval',
+  approveOrg:          'Approve access',
+  approveOrgHint:      'This organization requested access. Approving starts their free trial and lets them sign in.',
+  approveOrgSuccess:   'Organization approved. They can sign in now.',
+  approvingOrg:        'Approving…',
   dangerZone:          'Danger zone',
   deleteOrg:           'Delete organization',
   deleteOrgHint:       'Permanently remove this organization, all users, surveys, responses, and billing records. This cannot be undone.',

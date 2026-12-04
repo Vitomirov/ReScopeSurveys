@@ -16,6 +16,12 @@ export async function updateVendorSubscription(orgId, patch) {
   })
 }
 
+export async function approveVendorOrganization(orgId) {
+  return apiFetch(`/api/vendor/organizations/${encodeURIComponent(orgId)}/approve`, {
+    method: 'POST',
+  })
+}
+
 export async function createVendorInvoice(orgId, body) {
   return apiFetch(`/api/vendor/organizations/${encodeURIComponent(orgId)}/invoices`, {
     method: 'POST',

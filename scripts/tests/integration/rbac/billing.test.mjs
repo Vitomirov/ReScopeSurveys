@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeApi, provisionOrg } from '../../lib/rbacFixtures.mjs'
+import { makeApi, provisionOrg, signupApprovedOrg } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')
@@ -43,36 +43,28 @@ test('org admin GET /api/billing/overview returns subscription', async () => {
   assert.ok(Array.isArray(res.data.invoices))
 })
 
-test('new org signup provisions free trial subscription', async () => {
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Trial Org ${unique}`,
-      name: 'Trial Admin',
-      email: `trial_${unique}@test.com`,
-      password: 'testpass123',
-    },
+test('org approval provisions free trial subscription', async () => {
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `Trial Org ${unique}`,
+    name: 'Trial Admin',
+    email: `trial_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(signup.status, 201)
 
-  const overview = await api('/api/billing/overview', { token: signup.data.token })
+  const overview = await api('/api/billing/overview', { token: provisioned.token })
   assert.equal(overview.status, 200)
   assert.equal(overview.data.subscription.planId, 'free_trial')
   assert.equal(overview.data.subscription.status, 'trialing')
 })
 
 test('free trial enforces survey limit', async () => {
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Limit Org ${unique}`,
-      name: 'Limit Admin',
-      email: `limit_${unique}@test.com`,
-      password: 'testpass123',
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `Limit Org ${unique}`,
+    name: 'Limit Admin',
+    email: `limit_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(signup.status, 201)
-  const token = signup.data.token
+  const token = provisioned.token
 
   for (let i = 0; i < 5; i++) {
     const id = `survey_limit_${unique}_${i}`
@@ -100,20 +92,16 @@ test('free trial enforces survey limit', async () => {
 })
 
 test('free trial enforces seat limit', async () => {
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Seat Org ${unique}`,
-      name: 'Seat Admin',
-      email: `seat_${unique}@test.com`,
-      password: 'testpass123',
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `Seat Org ${unique}`,
+    name: 'Seat Admin',
+    email: `seat_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(signup.status, 201)
 
   const blocked = await api('/api/platform/users', {
     method: 'POST',
-    token: signup.data.token,
+    token: provisioned.token,
     body: {
       email: `seat2_${unique}@test.com`,
       name: 'Second User',
@@ -179,19 +167,15 @@ test('org admin cannot access vendor routes', async () => {
 })
 
 test('vendor org is isolated — admin cannot read another org billing via vendor API', async () => {
-  const other = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Billing Other ${unique}`,
-      name: 'Other Admin',
-      email: `billoth_${unique}@test.com`,
-      password: 'testpass123',
-    },
+  const other = await signupApprovedOrg(api, {
+    organizationName: `Billing Other ${unique}`,
+    name: 'Other Admin',
+    email: `billoth_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(other.status, 201)
 
   const detail = await api(`/api/vendor/organizations/${customerOrgId}`, {
-    token: other.data.token,
+    token: other.token,
   })
   assert.equal(detail.status, 403)
 })
@@ -205,20 +189,16 @@ test('org admin lists current plan only until checkout exists', async () => {
 })
 
 test('org admin cannot self-upgrade subscription', async () => {
-  const trial = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Upgrade Org ${unique}`,
-      name: 'Upgrade Admin',
-      email: `upgr_${unique}@test.com`,
-      password: 'testpass123',
-    },
+  const trial = await signupApprovedOrg(api, {
+    organizationName: `Upgrade Org ${unique}`,
+    name: 'Upgrade Admin',
+    email: `upgr_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(trial.status, 201)
 
   const upgrade = await api('/api/billing/subscription', {
     method: 'PATCH',
-    token: trial.data.token,
+    token: trial.token,
     body: { planId: 'starter' },
   })
   assert.equal(upgrade.status, 400)
@@ -300,18 +280,14 @@ test('canceled subscription cannot create surveys and public live fetch 404s', a
 
 test('vendor can permanently delete a customer organization', async () => {
   const orgName = `Delete Org ${unique}`
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: orgName,
-      name: 'Delete Admin',
-      email: `delorg_${unique}@test.com`,
-      password: 'testpass123',
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: orgName,
+    name: 'Delete Admin',
+    email: `delorg_${unique}@test.com`,
+    password: 'testpass123',
   })
-  assert.equal(signup.status, 201)
-  const orgId = signup.data.session.organizationId
-  const adminToken = signup.data.token
+  const orgId = provisioned.organizationId
+  const adminToken = provisioned.token
 
   const surveyId = `survey_delorg_${unique}`
   const created = await api(`/api/surveys/${surveyId}`, {

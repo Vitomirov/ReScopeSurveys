@@ -80,7 +80,10 @@ export async function registerPasswordResetRoutes(app) {
     }
 
     app.cache.invalidateUser(user.id)
-    const session = await issueAuthSession(app, reply, user, user.organization?.name)
-    return { session }
+    const issued = await issueAuthSession(app, reply, user, user.organization?.name)
+    if (!issued.ok) {
+      return reply.code(403).send({ error: issued.error, code: issued.code })
+    }
+    return { session: issued.session }
   })
 }

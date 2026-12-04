@@ -11,7 +11,12 @@ import {
   serializeInvoice,
   planById,
 } from '../lib/billing/billingPlans.js'
-import { ensureOrgBilling } from '../lib/billing/billingDefaults.js'
+import { ensureOrgBilling, provisionOrgBilling } from '../lib/billing/billingDefaults.js'
+import {
+  accessStatusFromSettings,
+  isOrgAccessApproved,
+  withAccessStatus,
+} from '../lib/auth/orgAccess.js'
 import {
   readSurveyDomain,
   readEffectiveSurveyDomain,
@@ -282,6 +287,7 @@ export async function registerVendorRoutes(app) {
         createdAt:    org.createdAt.toISOString(),
         userCount:    org._count.users,
         surveyCount:  org._count.surveys,
+        accessStatus: accessStatusFromSettings(org.settings),
         subscription: org.subscription
           ? serializeSubscription(org.subscription)
           : null,
@@ -300,8 +306,12 @@ export async function registerVendorRoutes(app) {
     })
     if (!org) return reply.code(404).send({ error: 'Organization not found' })
 
-    const subscription = org.subscription
-      ?? await ensureOrgBilling(app.prisma, org.id)
+    const accessStatus = accessStatusFromSettings(org.settings)
+    // Do not start a trial while the org is still waiting for approval.
+    let subscription = org.subscription
+    if (!subscription && isOrgAccessApproved(org.settings)) {
+      subscription = await ensureOrgBilling(app.prisma, org.id)
+    }
 
     return {
       organization: {
@@ -311,9 +321,44 @@ export async function registerVendorRoutes(app) {
         userCount:    org._count.users,
         surveyCount:  org._count.surveys,
         surveyDomain: readSurveyDomain(org.settings),
+        accessStatus,
+      },
+      subscription: subscription ? serializeSubscription(subscription) : null,
+      invoices:     org.invoices.map(serializeInvoice),
+    }
+  })
+
+  app.post('/api/vendor/organizations/:orgId/approve', { preHandler: requirePlatformOwner }, async (request, reply) => {
+    const org = await app.prisma.organization.findUnique({
+      where: { id: request.params.orgId },
+    })
+    if (!org) return reply.code(404).send({ error: 'Organization not found' })
+
+    const settings = withAccessStatus(org.settings, 'approved')
+    const updated = await app.prisma.organization.update({
+      where: { id: org.id },
+      data: { settings },
+    })
+    const subscription = await provisionOrgBilling(app.prisma, org.id)
+    app.cache.invalidateOrg(org.id)
+
+    await appendAudit(app.prisma, {
+      organizationId: org.id,
+      actorId: request.auth.userId,
+      action: 'organization.approve',
+      targetEntity: 'Organization',
+      targetId: org.id,
+    })
+
+    return {
+      organization: {
+        id:           updated.id,
+        name:         updated.name,
+        createdAt:    updated.createdAt.toISOString(),
+        surveyDomain: readSurveyDomain(updated.settings),
+        accessStatus: accessStatusFromSettings(updated.settings),
       },
       subscription: serializeSubscription(subscription),
-      invoices:     org.invoices.map(serializeInvoice),
     }
   })
 
@@ -323,6 +368,12 @@ export async function registerVendorRoutes(app) {
       where: { id: request.params.orgId },
     })
     if (!org) return reply.code(404).send({ error: 'Organization not found' })
+    if (!isOrgAccessApproved(org.settings)) {
+      return reply.code(400).send({
+        error: 'Approve this organization before managing its subscription.',
+        code: 'ACCESS_PENDING',
+      })
+    }
 
     await ensureOrgBilling(app.prisma, org.id)
 

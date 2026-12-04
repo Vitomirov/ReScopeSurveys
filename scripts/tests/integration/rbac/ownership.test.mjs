@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeApi } from '../../lib/apiClient.mjs'
+import { makeApi, signupApprovedOrg } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')
@@ -34,18 +34,14 @@ async function upgradeOrg(orgId) {
 }
 
 async function signupOrg(adminEmail) {
-  const res = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `R2 Org ${unique}`,
-      name: 'R2 Admin',
-      email: adminEmail,
-      password: 'testpass123',
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `R2 Org ${unique}`,
+    name: 'R2 Admin',
+    email: adminEmail,
+    password: 'testpass123',
   })
-  assert.equal(res.status, 201)
-  await upgradeOrg(res.data.session.organizationId)
-  return res.data
+  await upgradeOrg(provisioned.organizationId)
+  return { session: provisioned.session, token: provisioned.token }
 }
 
 async function addEditor(adminToken, editorEmail) {

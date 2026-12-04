@@ -6,10 +6,10 @@
  */
 import { verifyPassword, hashPassword } from '../lib/auth/password.js'
 import { validatePassword } from '../lib/auth/passwordPolicy.js'
-import { provisionOrgBilling } from '../lib/billing/billingDefaults.js'
 import { enforceAuthLimits, sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { setAuthCookies, clearAuthCookies, readRefreshToken } from '../lib/auth/cookies.js'
 import { buildSession, signToken, issueAuthSession } from '../lib/auth/session.js'
+import { assertOrgAccess, withAccessStatus } from '../lib/auth/orgAccess.js'
 import {
   rotateRefreshToken,
   revokeRefreshToken,
@@ -89,14 +89,18 @@ export async function registerAuthRoutes(app) {
     const intentPlan = intendedPlanId && catalogPlan(intendedPlanId) ? intendedPlanId : null
 
     // Create org and admin atomically so a failure never leaves an orphan org behind.
+    // Access stays pending until a platform owner approves — no session or billing yet.
     const { org, user } = await app.prisma.$transaction(async (tx) => {
+      const settings = withAccessStatus(
+        intentPlan ? { signupIntentPlanId: intentPlan } : {},
+        'pending',
+      )
       const org = await tx.organization.create({
         data: {
           name: organizationName.trim(),
-          settings: intentPlan ? { signupIntentPlanId: intentPlan } : {},
+          settings,
         },
       })
-      await provisionOrgBilling(tx, org.id)
       const username = await deriveUsernameForOrg(tx, org.id, emailCheck.email)
       const user = await tx.user.create({
         data: {
@@ -113,12 +117,16 @@ export async function registerAuthRoutes(app) {
       return { org, user }
     })
 
-    const session = await issueAuthSession(app, reply, user, org.name)
     // Email delivery must never block or fail account creation.
     if (!user.emailVerifiedAt) {
       sendVerificationEmail(app, user).catch(err => request.log.error(err, 'verification email failed'))
     }
-    return reply.code(201).send({ session })
+    return reply.code(201).send({
+      pending: true,
+      email: user.email,
+      organizationId: org.id,
+      organizationName: org.name,
+    })
   })
 
   app.post('/api/auth/login', async (request, reply) => {
@@ -161,7 +169,10 @@ export async function registerAuthRoutes(app) {
       return reply.code(401).send({ error: totp.error, code: totp.code })
     }
 
-    const session = await issueAuthSession(app, reply, user, user.organization?.name)
+    const issued = await issueAuthSession(app, reply, user, user.organization?.name)
+    if (!issued.ok) {
+      return reply.code(403).send({ error: issued.error, code: issued.code })
+    }
     await appendAudit(app.prisma, {
       organizationId: user.organizationId,
       actorId: user.id,
@@ -169,7 +180,7 @@ export async function registerAuthRoutes(app) {
       targetEntity: 'User',
       targetId: user.id,
     })
-    return { session }
+    return { session: issued.session }
   })
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -205,6 +216,11 @@ export async function registerAuthRoutes(app) {
           error: 'Session is no longer valid. Please sign in again.',
           code: 'SESSION_INVALID',
         })
+      }
+      const access = await assertOrgAccess(app.prisma, user.organizationId)
+      if (!access.ok) {
+        clearAuthCookies(reply)
+        return reply.code(403).send({ error: access.error, code: access.code })
       }
       const product = await loadProductSession(app.prisma, user)
       const session = buildSession(user, user.organization?.name, product)
@@ -318,9 +334,16 @@ export async function registerAuthRoutes(app) {
 
     app.cache.invalidateUser(userId)
 
-    const session = passwordChanged
-      ? await issueAuthSession(app, reply, row, existing.organization?.name)
-      : buildSession(row, existing.organization?.name)
+    let session
+    if (passwordChanged) {
+      const issued = await issueAuthSession(app, reply, row, existing.organization?.name)
+      if (!issued.ok) {
+        return reply.code(403).send({ error: issued.error, code: issued.code })
+      }
+      session = issued.session
+    } else {
+      session = buildSession(row, existing.organization?.name)
+    }
 
     return {
       user: {

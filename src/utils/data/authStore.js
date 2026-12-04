@@ -73,6 +73,13 @@ export async function login(email, password, code) {
       if (err.body?.code === 'TOTP_REQUIRED') {
         return { ok: false, code: 'TOTP_REQUIRED', error: err.message }
       }
+      if (err.body?.code === 'ACCESS_PENDING') {
+        return {
+          ok: false,
+          code: 'ACCESS_PENDING',
+          error: err.message || AUTH_ERRORS.accessPending,
+        }
+      }
       return { ok: false, error: err.message || AUTH_ERRORS.invalidCredentials }
     }
   }
@@ -101,6 +108,9 @@ export async function signup({ organizationName, name, email, password, intended
         method: 'POST',
         body: JSON.stringify({ organizationName, name, email, password, intendedPlanId }),
       })
+      if (data.pending) {
+        return { ok: true, pending: true, email: data.email }
+      }
       writeSessionStorage(data.session)
       return { ok: true, session: data.session }
     } catch (err) {

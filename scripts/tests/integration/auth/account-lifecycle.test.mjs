@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCookieClient, makeApi } from '../../lib/apiClient.mjs'
+import { approveOrgAccess } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')
@@ -36,13 +37,25 @@ before(async () => {
   const health = await fetch(`${BASE}/health`).then(r => r.json())
   assert.ok(health?.ok, `API not reachable at ${BASE} — start postgres + API first`)
 
-  admin = createCookieClient(BASE)
-  const signup = await admin.request('/api/auth/signup', {
+  const pending = createCookieClient(BASE)
+  const signup = await pending.request('/api/auth/signup', {
     method: 'POST',
     body: { organizationName: `Lifecycle Org ${unique}`, name: 'Lifecycle Admin', email: adminEmail, password },
   })
   assert.equal(signup.status, 201)
-  assert.equal(signup.data.session.emailVerified, false)
+  assert.equal(signup.data.pending, true)
+  assert.ok(signup.data.organizationId)
+
+  // Vendor approves access, then upgrades seats for invites.
+  await approveOrgAccess(makeApi(BASE, { injectTokenFromCookie: false }), signup.data.organizationId)
+
+  admin = createCookieClient(BASE)
+  const login = await admin.request('/api/auth/login', {
+    method: 'POST',
+    body: { email: adminEmail, password },
+  })
+  assert.equal(login.status, 200)
+  assert.equal(login.data.session.emailVerified, false)
 
   // Free trial has one seat; invites need room (vendor upgrade, as in rbacFixtures).
   const vendor = createCookieClient(BASE)
@@ -52,7 +65,7 @@ before(async () => {
   })
   assert.equal(vendorLogin.status, 200, 'vendor login should succeed (run seed)')
   const upgrade = await vendor.request(
-    `/api/vendor/organizations/${signup.data.session.organizationId}/subscription`,
+    `/api/vendor/organizations/${signup.data.organizationId}/subscription`,
     { method: 'PATCH', body: { planId: 'starter', status: 'active' } },
   )
   assert.equal(upgrade.status, 200)

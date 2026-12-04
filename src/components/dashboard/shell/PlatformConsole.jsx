@@ -9,6 +9,7 @@ import {
   fetchVendorOrganizations,
   fetchVendorOrganization,
   updateVendorSubscription,
+  approveVendorOrganization,
   createVendorInvoice,
   deleteVendorOrganization,
 } from '@/api/platform/vendor'
@@ -43,8 +44,8 @@ const STATUSES = ['trialing', 'active', 'past_due', 'canceled']
 
 function applyDetailToForm(detail, setters) {
   setters.setDetail(detail)
-  setters.setPlanId(detail.subscription.planId)
-  setters.setStatus(detail.subscription.status)
+  setters.setPlanId(detail.subscription?.planId ?? 'free_trial')
+  setters.setStatus(detail.subscription?.status ?? 'trialing')
   setters.setSurveyDomain(detail.organization.surveyDomain || '')
 }
 
@@ -56,6 +57,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const [status, setStatus] = useState(cachedDetail?.subscription?.status ?? 'active')
   const [surveyDomain, setSurveyDomain] = useState(cachedDetail?.organization?.surveyDomain ?? '')
   const [saving, setSaving] = useState(false)
+  const [approving, setApproving] = useState(false)
   const [invoiceAmount, setInvoiceAmount] = useState('')
   const [invoiceDesc, setInvoiceDesc] = useState('')
   const [showDelete, setShowDelete] = useState(false)
@@ -116,6 +118,38 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
     }
   }
 
+  const approveAccess = async () => {
+    setApproving(true)
+    try {
+      const data = await approveVendorOrganization(orgId)
+      setDetail(prev => {
+        const next = {
+          ...prev,
+          subscription: data.subscription,
+          organization: {
+            ...prev.organization,
+            ...data.organization,
+          },
+          invoices: prev.invoices || [],
+        }
+        onCacheDetail(orgId, next)
+        onOrgListPatch(orgId, {
+          subscription: data.subscription,
+          accessStatus: data.organization.accessStatus,
+        })
+        return next
+      })
+      setPlanId(data.subscription?.planId ?? 'free_trial')
+      setStatus(data.subscription?.status ?? 'trialing')
+      setSurveyDomain(data.organization?.surveyDomain || '')
+      toast({ message: AUTH_BILLING.approveOrgSuccess, type: 'success' })
+    } catch (err) {
+      toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
+    } finally {
+      setApproving(false)
+    }
+  }
+
   const addInvoice = async (e) => {
     e.preventDefault()
     const cents = Math.round(Number(invoiceAmount) * 100)
@@ -173,6 +207,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   }
 
   const { organization, subscription, invoices } = detail
+  const accessPending = organization.accessStatus === 'pending'
 
   return (
     <div>
@@ -185,92 +220,115 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
       </button>
 
       <div className="mb-6">
-        <h3 className="font-semibold text-ink-800 text-lg">{organization.name}</h3>
+        <div className="flex items-center gap-2 flex-wrap">
+          <h3 className="font-semibold text-ink-800 text-lg">{organization.name}</h3>
+          {accessPending && <StatusPill status="pending" />}
+        </div>
         <p className="text-xs text-ink-400 mt-1">
           {organization.userCount} users · {organization.surveyCount} surveys · joined {formatDate(organization.createdAt)}
         </p>
       </div>
 
-      <div className="card p-4 mb-6 space-y-3">
-        <h4 className="text-sm font-semibold text-ink-800">Subscription</h4>
-        <div className="grid sm:grid-cols-2 gap-3">
-          <label className="text-sm">
-            <span className="text-ink-500 text-xs block mb-1">Plan</span>
-            <select value={planId} onChange={e => setPlanId(e.target.value)} className="input-base w-full text-sm">
-              {PLANS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm">
-            <span className="text-ink-500 text-xs block mb-1">Status</span>
-            <select value={status} onChange={e => setStatus(e.target.value)} className="input-base w-full text-sm">
-              {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
-            </select>
-          </label>
-        </div>
-        {planId === 'enterprise' && (
-          <label className="text-sm block">
-            <span className="text-ink-500 text-xs block mb-1">Survey domain</span>
-            <input
-              type="text"
-              value={surveyDomain}
-              onChange={e => setSurveyDomain(e.target.value)}
-              placeholder="domain.com"
-              className="input-base w-full text-sm font-mono"
-            />
-            <span className="text-xs text-ink-400 mt-1 block">
-              Used in public survey URLs, e.g. https://{normalizeSurveyDomain(surveyDomain) || 'client.com'}/project-name-date
-            </span>
-          </label>
-        )}
-        <p className="text-xs text-ink-400">
-          Current: {subscription.planName} · {formatMoney(subscription.priceCents)} · renews {formatDate(subscription.currentPeriodEnd)}
-        </p>
-        <button type="button" onClick={saveSubscription} disabled={saving} className="btn-primary text-sm px-4">
-          {saving ? 'Saving…' : 'Save subscription'}
-        </button>
-      </div>
-
-      <div className="card p-4">
-        <h4 className="text-sm font-semibold text-ink-800 mb-3">Create invoice</h4>
-        <form onSubmit={addInvoice} className="flex flex-wrap gap-2 items-end">
-          <label className="text-sm">
-            <span className="text-ink-500 text-xs block mb-1">Amount (USD)</span>
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={invoiceAmount}
-              onChange={e => setInvoiceAmount(e.target.value)}
-              className="input-base w-28 text-sm"
-            />
-          </label>
-          <label className="text-sm flex-1 min-w-[160px]">
-            <span className="text-ink-500 text-xs block mb-1">Description</span>
-            <input
-              value={invoiceDesc}
-              onChange={e => setInvoiceDesc(e.target.value)}
-              className="input-base w-full text-sm"
-              placeholder="Optional"
-            />
-          </label>
-          <button type="submit" className="btn-primary text-sm px-3 flex items-center gap-1">
-            <Plus size={14} /> Add
+      {accessPending && (
+        <div className="card p-4 mb-6 border-amber-200 bg-amber-50/40 space-y-3">
+          <h4 className="text-sm font-semibold text-ink-800">{AUTH_BILLING.accessPending}</h4>
+          <p className="text-sm text-ink-600 leading-relaxed">{AUTH_BILLING.approveOrgHint}</p>
+          <button
+            type="button"
+            onClick={approveAccess}
+            disabled={approving}
+            className="btn-primary text-sm px-4 inline-flex items-center gap-2"
+          >
+            <CheckCircle2 size={16} />
+            {approving ? AUTH_BILLING.approvingOrg : AUTH_BILLING.approveOrg}
           </button>
-        </form>
+        </div>
+      )}
 
-        {invoices?.length > 0 && (
-          <div className="mt-4 border-t border-ink-50 pt-3 space-y-2">
-            {invoices.slice(0, 6).map(inv => (
-              <div key={inv.id} className="flex justify-between items-center text-sm">
-                <span className="text-ink-600">{inv.description || formatDate(inv.createdAt)}</span>
-                <span className="flex items-center gap-2 font-medium">
-                  {formatMoney(inv.amountCents)} <StatusPill status={inv.status} />
-                </span>
-              </div>
-            ))}
+      {!accessPending && subscription && (
+        <div className="card p-4 mb-6 space-y-3">
+          <h4 className="text-sm font-semibold text-ink-800">Subscription</h4>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="text-sm">
+              <span className="text-ink-500 text-xs block mb-1">Plan</span>
+              <select value={planId} onChange={e => setPlanId(e.target.value)} className="input-base w-full text-sm">
+                {PLANS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">
+              <span className="text-ink-500 text-xs block mb-1">Status</span>
+              <select value={status} onChange={e => setStatus(e.target.value)} className="input-base w-full text-sm">
+                {STATUSES.map(s => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
+              </select>
+            </label>
           </div>
-        )}
-      </div>
+          {planId === 'enterprise' && (
+            <label className="text-sm block">
+              <span className="text-ink-500 text-xs block mb-1">Survey domain</span>
+              <input
+                type="text"
+                value={surveyDomain}
+                onChange={e => setSurveyDomain(e.target.value)}
+                placeholder="domain.com"
+                className="input-base w-full text-sm font-mono"
+              />
+              <span className="text-xs text-ink-400 mt-1 block">
+                Used in public survey URLs, e.g. https://{normalizeSurveyDomain(surveyDomain) || 'client.com'}/project-name-date
+              </span>
+            </label>
+          )}
+          <p className="text-xs text-ink-400">
+            Current: {subscription.planName} · {formatMoney(subscription.priceCents)} · renews {formatDate(subscription.currentPeriodEnd)}
+          </p>
+          <button type="button" onClick={saveSubscription} disabled={saving} className="btn-primary text-sm px-4">
+            {saving ? 'Saving…' : 'Save subscription'}
+          </button>
+        </div>
+      )}
+
+      {!accessPending && (
+        <div className="card p-4">
+          <h4 className="text-sm font-semibold text-ink-800 mb-3">Create invoice</h4>
+          <form onSubmit={addInvoice} className="flex flex-wrap gap-2 items-end">
+            <label className="text-sm">
+              <span className="text-ink-500 text-xs block mb-1">Amount (USD)</span>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={invoiceAmount}
+                onChange={e => setInvoiceAmount(e.target.value)}
+                className="input-base w-28 text-sm"
+              />
+            </label>
+            <label className="text-sm flex-1 min-w-[160px]">
+              <span className="text-ink-500 text-xs block mb-1">Description</span>
+              <input
+                value={invoiceDesc}
+                onChange={e => setInvoiceDesc(e.target.value)}
+                className="input-base w-full text-sm"
+                placeholder="Optional"
+              />
+            </label>
+            <button type="submit" className="btn-primary text-sm px-3 flex items-center gap-1">
+              <Plus size={14} /> Add
+            </button>
+          </form>
+
+          {invoices?.length > 0 && (
+            <div className="mt-4 border-t border-ink-50 pt-3 space-y-2">
+              {invoices.slice(0, 6).map(inv => (
+                <div key={inv.id} className="flex justify-between items-center text-sm">
+                  <span className="text-ink-600">{inv.description || formatDate(inv.createdAt)}</span>
+                  <span className="flex items-center gap-2 font-medium">
+                    {formatMoney(inv.amountCents)} <StatusPill status={inv.status} />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="card border-rose-200 bg-rose-50/30 p-4 mt-6">
         <h4 className="text-sm font-semibold text-rose-800">{AUTH_BILLING.dangerZone}</h4>
@@ -415,9 +473,10 @@ function ConsoleUserMenu({ session, onOpenAccount }) {
 
 function OrgStats({ orgs }) {
   const counts = useMemo(() => {
-    const c = { orgs: orgs.length, active: 0, trialing: 0, pastDue: 0, users: 0 }
+    const c = { orgs: orgs.length, active: 0, trialing: 0, pending: 0, pastDue: 0, users: 0 }
     orgs.forEach(org => {
       c.users += org.userCount || 0
+      if (org.accessStatus === 'pending') c.pending++
       const status = org.subscription?.status
       if (status === 'active') c.active++
       else if (status === 'trialing') c.trialing++
@@ -428,6 +487,7 @@ function OrgStats({ orgs }) {
 
   const cards = [
     { label: 'Organizations', short: 'Orgs', value: counts.orgs, icon: Building2, color: 'text-violet-600 bg-violet-50' },
+    { label: 'Pending', short: 'Pending', value: counts.pending, icon: Clock, color: 'text-amber-600 bg-amber-50' },
     { label: 'Active', short: 'Active', value: counts.active, icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50' },
     { label: 'Trials', short: 'Trials', value: counts.trialing, icon: Clock, color: 'text-sky-600 bg-sky-50' },
     { label: 'Past due', short: 'Past due', value: counts.pastDue, icon: AlertTriangle, color: 'text-amber-600 bg-amber-50' },
@@ -435,7 +495,7 @@ function OrgStats({ orgs }) {
   ]
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mb-4 sm:mb-6">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 mb-4 sm:mb-6">
       {cards.map(card => (
         <div key={card.label} className="card px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-3 min-w-0">
           <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center shrink-0 ${card.color}`}>
@@ -486,10 +546,14 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
     detailCache.current.set(orgId, detail)
   }, [])
 
-  const patchOrgInList = useCallback((orgId, { subscription }) => {
+  const patchOrgInList = useCallback((orgId, { subscription, accessStatus }) => {
     setOrgs(prev => prev.map(org => (
       org.id === orgId
-        ? { ...org, subscription }
+        ? {
+            ...org,
+            ...(subscription !== undefined ? { subscription } : {}),
+            ...(accessStatus !== undefined ? { accessStatus } : {}),
+          }
         : org
     )))
   }, [])
@@ -620,9 +684,11 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                 </p>
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
-                                {org.subscription?.status
-                                  ? <StatusPill status={org.subscription.status} />
-                                  : null}
+                                {org.accessStatus === 'pending'
+                                  ? <StatusPill status="pending" />
+                                  : org.subscription?.status
+                                    ? <StatusPill status={org.subscription.status} />
+                                    : null}
                                 <ChevronRight size={16} className="text-ink-300" />
                               </div>
                             </div>
@@ -652,9 +718,11 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                 <td className="px-4 py-3 font-medium text-ink-800">{org.name}</td>
                                 <td className="px-4 py-3 text-ink-600">{org.subscription?.planName ?? '—'}</td>
                                 <td className="px-4 py-3">
-                                  {org.subscription?.status
-                                    ? <StatusPill status={org.subscription.status} />
-                                    : <span className="text-ink-300">—</span>}
+                                  {org.accessStatus === 'pending'
+                                    ? <StatusPill status="pending" />
+                                    : org.subscription?.status
+                                      ? <StatusPill status={org.subscription.status} />
+                                      : <span className="text-ink-300">—</span>}
                                 </td>
                                 <td className="px-4 py-3 text-right text-ink-600">{org.userCount}</td>
                                 <td className="px-4 py-3 text-right text-ink-600">{org.surveyCount}</td>
