@@ -18,6 +18,8 @@ import {
   isOrgAccessApproved,
   withAccessStatus,
 } from '../lib/auth/orgAccess.js'
+import { grantFromFlags, resolveProductGrant } from '../lib/auth/productAccess.js'
+import { isEnterprisePlan } from '../../../shared/surveyUrl.js'
 import {
   readSurveyDomain,
   readEffectiveSurveyDomain,
@@ -46,6 +48,31 @@ const pendingAdminSelect = {
   take: 1,
   orderBy: { createdAt: 'asc' },
   select: { name: true, email: true },
+}
+
+const vendorTeamSelect = {
+  orderBy: [{ createdAt: 'asc' }],
+  select: {
+    id: true,
+    name: true,
+    email: true,
+    role: true,
+    canUseBuilder: true,
+    canUsePanel: true,
+    createdAt: true,
+  },
+}
+
+function serializeVendorUser(user) {
+  // Stored flags only — Include panel checkbox, not role.
+  return {
+    id: user.id,
+    name: user.name || user.email,
+    email: user.email,
+    role: user.role,
+    productGrant: grantFromFlags(user.canUseBuilder !== false, Boolean(user.canUsePanel)) || 'builder',
+    createdAt: user.createdAt?.toISOString?.() ?? null,
+  }
 }
 
 export async function registerBillingRoutes(app) {
@@ -299,9 +326,7 @@ export async function registerVendorRoutes(app) {
           userCount:    org._count.users,
           surveyCount:  org._count.surveys,
           accessStatus,
-          accessRequest: accessStatus === 'pending'
-            ? accessRequestFromSettings(org, org.users[0] || null)
-            : null,
+          accessRequest: accessRequestFromSettings(org, org.users[0] || null),
           subscription: org.subscription
             ? serializeSubscription(org.subscription)
             : null,
@@ -315,14 +340,15 @@ export async function registerVendorRoutes(app) {
       where: { id: request.params.orgId },
       include: {
         subscription: true,
-        users: pendingAdminSelect,
+        users: vendorTeamSelect,
         invoices: { orderBy: { createdAt: 'desc' }, take: 24 },
-        _count: { select: { users: true, surveys: true } },
+        _count: { select: { users: true, surveys: true, responses: true } },
       },
     })
     if (!org) return reply.code(404).send({ error: 'Organization not found' })
 
     const accessStatus = accessStatusFromSettings(org.settings)
+    const primaryAdmin = org.users.find(u => u.role === ROLES.ADMIN) || org.users[0] || null
     // Do not start a trial while the org is still waiting for approval.
     let subscription = org.subscription
     if (!subscription && isOrgAccessApproved(org.settings)) {
@@ -336,15 +362,55 @@ export async function registerVendorRoutes(app) {
         createdAt:    org.createdAt.toISOString(),
         userCount:    org._count.users,
         surveyCount:  org._count.surveys,
+        responseCount: org._count.responses,
         surveyDomain: readSurveyDomain(org.settings),
         accessStatus,
-        accessRequest: accessStatus === 'pending'
-          ? accessRequestFromSettings(org, org.users[0] || null)
-          : null,
+        // Always include signup/contact snapshot so approved orgs keep website + email.
+        accessRequest: accessRequestFromSettings(org, primaryAdmin),
       },
+      users: org.users.map(serializeVendorUser),
+      panelAvailable: Boolean(subscription && isEnterprisePlan(subscription.planId)),
       subscription: subscription ? serializeSubscription(subscription) : null,
       invoices:     org.invoices.map(serializeInvoice),
     }
+  })
+
+  app.patch('/api/vendor/organizations/:orgId/users/:userId', { preHandler: requirePlatformOwner }, async (request, reply) => {
+    const { productGrant } = request.body ?? {}
+    if (productGrant == null) {
+      return reply.code(400).send({ error: 'productGrant is required.' })
+    }
+
+    const org = await app.prisma.organization.findUnique({
+      where: { id: request.params.orgId },
+      select: { id: true, settings: true },
+    })
+    if (!org) return reply.code(404).send({ error: 'Organization not found' })
+    if (!isOrgAccessApproved(org.settings)) {
+      return reply.code(400).send({
+        error: 'Approve this organization before changing user access.',
+        code: 'ACCESS_PENDING',
+      })
+    }
+
+    const existing = await app.prisma.user.findFirst({
+      where: { id: request.params.userId, organizationId: org.id },
+    })
+    if (!existing) return reply.code(404).send({ error: 'User not found' })
+
+    const access = await resolveProductGrant(app.prisma, org.id, productGrant)
+    if (!access.ok) return reply.code(403).send({ error: access.error, code: access.code })
+
+    const row = await app.prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        canUseBuilder: access.canUseBuilder,
+        canUsePanel: access.canUsePanel,
+      },
+    })
+    app.cache.invalidateUser(existing.id)
+
+    return { user: serializeVendorUser(row) }
   })
 
   app.post('/api/vendor/organizations/:orgId/approve', { preHandler: requirePlatformOwner }, async (request, reply) => {
@@ -369,6 +435,7 @@ export async function registerVendorRoutes(app) {
       targetId: org.id,
     })
 
+    // Client already has the team list; only refresh access + billing after approve.
     return {
       organization: {
         id:           updated.id,
@@ -376,6 +443,7 @@ export async function registerVendorRoutes(app) {
         createdAt:    updated.createdAt.toISOString(),
         surveyDomain: readSurveyDomain(updated.settings),
         accessStatus: accessStatusFromSettings(updated.settings),
+        accessRequest: accessRequestFromSettings(updated),
       },
       subscription: serializeSubscription(subscription),
     }

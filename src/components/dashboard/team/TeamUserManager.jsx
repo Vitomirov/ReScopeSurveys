@@ -5,7 +5,7 @@ import { updateUserApi, deleteUserApi } from '@/api/platform/platform'
 import { createInvite, fetchInvites, resendInvite, revokeInvite } from '@/api/platform/invites'
 import { addUser, updateUser, deleteUser } from '@/utils/data/authStore'
 import { roleLabel } from '@/utils/platform/permissions'
-import { productGrantLabel } from '@/utils/panelLink'
+import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import { AUTH_TEAM, AUTH_PROFILE } from '@/constants/auth/authCopy'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
 
@@ -17,6 +17,32 @@ function generatePassword() {
 }
 
 const EMPTY_FORM = { email: '', username: '', password: '', name: '', role: 'editor', productGrant: 'builder' }
+
+function PanelAccessField({ value, onChange, panelAvailable }) {
+  return (
+    <div>
+      <label className="text-xs text-ink-500 mb-1 block">Access</label>
+      <div className="flex flex-col gap-1.5 pt-1">
+        <span className="text-sm text-ink-700">{AUTH_TEAM.accessBuilder}</span>
+        <label className={`inline-flex items-center gap-2 text-sm ${
+          panelAvailable ? 'text-ink-600' : 'text-ink-400'
+        }`}>
+          <input
+            type="checkbox"
+            className="rounded border-ink-300"
+            checked={grantIncludesPanel(value)}
+            disabled={!panelAvailable}
+            onChange={(e) => onChange(e.target.checked ? 'both' : 'builder')}
+          />
+          {AUTH_TEAM.accessPanelAddOn}
+        </label>
+        {!panelAvailable && (
+          <p className="text-[11px] text-ink-400">{AUTH_TEAM.accessPanelHint}</p>
+        )}
+      </div>
+    </div>
+  )
+}
 
 /**
  * API mode: admins invite by email and members set their own password via the emailed link.
@@ -50,6 +76,7 @@ export function TeamUserManager({ users, setUsers, session, seatUsage, hideHeade
 
   const isInviteMode = useApi && !editId
   const showsPassword = !useApi
+  const panelAvailable = Boolean(session?.panelAvailable ?? session?.panelEnabled)
 
   const resetForm = () => {
     setForm(EMPTY_FORM)
@@ -137,7 +164,7 @@ export function TeamUserManager({ users, setUsers, session, seatUsage, hideHeade
       password: '',
       name: u.name,
       role: u.role,
-      productGrant: u.productGrant || 'builder',
+      productGrant: grantIncludesPanel(u.productGrant) ? 'both' : 'builder',
     })
     setError('')
     setNotice('')
@@ -400,18 +427,11 @@ export function TeamUserManager({ users, setUsers, session, seatUsage, hideHeade
               </div>
             )}
             {useApi && (
-              <div>
-                <label className="text-xs text-ink-500 mb-1 block">Access</label>
-                <select
-                  value={form.productGrant}
-                  onChange={e => setForm(f => ({ ...f, productGrant: e.target.value }))}
-                  className="input-base py-1.5 text-sm"
-                >
-                  <option value="builder">Builder</option>
-                  <option value="panel">Panel</option>
-                  <option value="both">Both</option>
-                </select>
-              </div>
+              <PanelAccessField
+                value={form.productGrant}
+                panelAvailable={panelAvailable}
+                onChange={(productGrant) => setForm(f => ({ ...f, productGrant }))}
+              />
             )}
           </div>
 
@@ -483,18 +503,11 @@ export function TeamUserManager({ users, setUsers, session, seatUsage, hideHeade
                 </select>
               </div>
               {useApi && (
-                <div>
-                  <label className="text-xs text-ink-500 mb-1 block">Access</label>
-                  <select
-                    value={form.productGrant}
-                    onChange={e => setForm(f => ({ ...f, productGrant: e.target.value }))}
-                    className="input-base py-1.5 text-sm"
-                  >
-                    <option value="builder">Builder</option>
-                    <option value="panel">Panel</option>
-                    <option value="both">Both</option>
-                  </select>
-                </div>
+                <PanelAccessField
+                  value={form.productGrant}
+                  panelAvailable={panelAvailable}
+                  onChange={(productGrant) => setForm(f => ({ ...f, productGrant }))}
+                />
               )}
             </div>
           )}

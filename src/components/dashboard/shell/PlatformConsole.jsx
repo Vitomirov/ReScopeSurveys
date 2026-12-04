@@ -10,13 +10,15 @@ import {
   fetchVendorOrganization,
   updateVendorSubscription,
   approveVendorOrganization,
+  updateVendorUserAccess,
   createVendorInvoice,
   deleteVendorOrganization,
 } from '@/api/platform/vendor'
 import { InlineLoader, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
-import { normalizeSurveyDomain } from '@shared/surveyUrl.js'
+import { normalizeSurveyDomain, isEnterprisePlan } from '@shared/surveyUrl.js'
 import { catalogPlan } from '@shared/planCatalog.js'
+import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import {
   AppShell,
   APP_SHELL_GRID,
@@ -64,6 +66,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const [showDelete, setShowDelete] = useState(false)
   const [confirmName, setConfirmName] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [grantSavingId, setGrantSavingId] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -99,6 +102,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
         const next = {
           ...prev,
           subscription: data.subscription,
+          panelAvailable: isEnterprisePlan(data.subscription?.planId),
           organization: {
             ...prev.organization,
             surveyDomain: data.surveyDomain || '',
@@ -119,6 +123,27 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
     }
   }
 
+  const saveUserAccess = async (userId, productGrant) => {
+    setGrantSavingId(userId)
+    try {
+      const data = await updateVendorUserAccess(orgId, userId, { productGrant })
+      setDetail(prev => {
+        const next = {
+          ...prev,
+          users: (prev.users || []).map(u => (u.id === userId ? { ...u, ...data.user } : u)),
+        }
+        onCacheDetail(orgId, next)
+        return next
+      })
+      toast({ message: AUTH_BILLING.orgAccessSaved, type: 'success' })
+    } catch (err) {
+      toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
+      load()
+    } finally {
+      setGrantSavingId(null)
+    }
+  }
+
   const approveAccess = async () => {
     setApproving(true)
     try {
@@ -130,6 +155,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
           organization: {
             ...prev.organization,
             ...data.organization,
+            accessRequest: data.organization.accessRequest || prev.organization.accessRequest || null,
           },
           invoices: prev.invoices || [],
         }
@@ -137,6 +163,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
         onOrgListPatch(orgId, {
           subscription: data.subscription,
           accessStatus: data.organization.accessStatus,
+          accessRequest: next.organization.accessRequest,
         })
         return next
       })
@@ -207,32 +234,24 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
     return <p className="text-sm text-ink-400 text-center py-8">Could not load organization.</p>
   }
 
-  const { organization, subscription, invoices } = detail
+  const { organization, subscription, invoices, users = [] } = detail
   const accessPending = organization.accessStatus === 'pending'
   const accessRequest = organization.accessRequest || null
-  const accessRequestRows = accessPending
+  const panelAvailable = Boolean(
+    detail.panelAvailable ?? (subscription?.planId && isEnterprisePlan(subscription.planId)),
+  )
+  const contactName = accessRequest?.name || ''
+  const contactEmail = accessRequest?.email || ''
+  const contactWebsite = accessRequest?.website || ''
+  const mailtoHref = contactEmail
+    ? `mailto:${contactEmail}?subject=${encodeURIComponent(`Rescope Surveys — ${organization.name}`)}`
+    : null
+  const seatsUsed = organization.userCount ?? users.length
+  const seatsCap = subscription?.seats ?? null
+
+  // Pending card only adds fields not already in the header (contact lives above).
+  const pendingExtraRows = accessPending
     ? [
-        {
-          label: AUTH_BILLING.approveOrgOrg,
-          value: accessRequest?.organizationName || organization.name,
-        },
-        {
-          label: AUTH_BILLING.approveOrgWebsite,
-          value: accessRequest?.website,
-          href: accessRequest?.website || null,
-          external: true,
-        },
-        {
-          label: AUTH_BILLING.approveOrgName,
-          value: accessRequest?.name,
-        },
-        {
-          label: AUTH_BILLING.approveOrgEmail,
-          value: accessRequest?.email,
-          href: accessRequest?.email
-            ? `mailto:${accessRequest.email}?subject=${encodeURIComponent(`Rescope Surveys — ${organization.name}`)}`
-            : null,
-        },
         {
           label: AUTH_BILLING.approveOrgPlan,
           value: catalogPlan(accessRequest?.intendedPlanId)?.name || 'Free Trial',
@@ -244,6 +263,27 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
       ].filter((row) => Boolean(row.value))
     : []
 
+  const snapshot = [
+    {
+      label: AUTH_BILLING.orgSeats,
+      value: seatsCap != null ? `${seatsUsed} / ${seatsCap}` : String(seatsUsed),
+    },
+    {
+      label: AUTH_BILLING.orgSurveys,
+      value: String(organization.surveyCount ?? 0),
+    },
+    {
+      label: AUTH_BILLING.orgResponses,
+      value: String(organization.responseCount ?? 0),
+    },
+    subscription?.currentPeriodEnd
+      ? {
+          label: AUTH_BILLING.orgRenews,
+          value: formatDate(subscription.currentPeriodEnd),
+        }
+      : null,
+  ].filter(Boolean)
+
   return (
     <div>
       <button
@@ -254,40 +294,76 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
         <ChevronLeft size={16} /> Back to organizations
       </button>
 
-      <div className="mb-6">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="font-semibold text-ink-800 text-lg">{organization.name}</h3>
-          {accessPending && <StatusPill status="pending" />}
+      <div className="mb-6 space-y-3">
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-semibold text-ink-800 text-lg">{organization.name}</h3>
+            {accessPending
+              ? <StatusPill status="pending" />
+              : subscription?.status
+                ? <StatusPill status={subscription.status} />
+                : null}
+          </div>
+          <p className="text-xs text-ink-400">
+            {AUTH_BILLING.orgJoined} {formatDate(organization.createdAt)}
+            {subscription?.planName ? ` · ${subscription.planName}` : ''}
+          </p>
         </div>
-        <p className="text-xs text-ink-400 mt-1">
-          {organization.userCount} users · {organization.surveyCount} surveys · joined {formatDate(organization.createdAt)}
-        </p>
+
+        <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+          {contactName && (
+            <div>
+              <dt className="text-xs text-ink-500">{AUTH_BILLING.orgContact}</dt>
+              <dd className="font-medium text-ink-800">{contactName}</dd>
+            </div>
+          )}
+          {contactEmail && (
+            <div>
+              <dt className="text-xs text-ink-500">{AUTH_BILLING.approveOrgEmail}</dt>
+              <dd className="font-medium break-all">
+                <a href={mailtoHref} className="text-brand-700 hover:text-brand-800 underline-offset-2 hover:underline">
+                  {contactEmail}
+                </a>
+              </dd>
+            </div>
+          )}
+          {contactWebsite && (
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-ink-500">{AUTH_BILLING.orgWebsite}</dt>
+              <dd className="font-medium break-all">
+                <a
+                  href={contactWebsite}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-brand-700 hover:text-brand-800 underline-offset-2 hover:underline"
+                >
+                  {contactWebsite}
+                </a>
+              </dd>
+            </div>
+          )}
+        </dl>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {snapshot.map((item) => (
+            <div key={item.label} className="rounded-lg border border-ink-100 bg-ink-50/50 px-3 py-2">
+              <p className="text-[11px] text-ink-400">{item.label}</p>
+              <p className="text-sm font-semibold text-ink-800 mt-0.5">{item.value}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
       {accessPending && (
         <div className="card p-4 mb-6 border-amber-200 bg-amber-50/40 space-y-3">
           <h4 className="text-sm font-semibold text-ink-800">{AUTH_BILLING.approveOrgRequest}</h4>
           <p className="text-sm text-ink-600 leading-relaxed">{AUTH_BILLING.approveOrgHint}</p>
-          {accessRequestRows.length > 0 && (
+          {pendingExtraRows.length > 0 && (
             <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              {accessRequestRows.map((row) => (
+              {pendingExtraRows.map((row) => (
                 <div key={row.label}>
                   <dt className="text-xs text-ink-500">{row.label}</dt>
-                  <dd className="font-medium text-ink-800 break-all">
-                    {row.href ? (
-                      <a
-                        href={row.href}
-                        {...(row.external
-                          ? { target: '_blank', rel: 'noopener noreferrer' }
-                          : {})}
-                        className="text-brand-700 hover:text-brand-800 underline-offset-2 hover:underline"
-                      >
-                        {row.value}
-                      </a>
-                    ) : (
-                      row.value
-                    )}
-                  </dd>
+                  <dd className="font-medium text-ink-800">{row.value}</dd>
                 </div>
               ))}
             </dl>
@@ -303,6 +379,68 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
           </button>
         </div>
       )}
+
+      <div className="card p-4 mb-6">
+        <h4 className="text-sm font-semibold text-ink-800 mb-1">{AUTH_BILLING.orgTeam}</h4>
+        {!panelAvailable && (
+          <p className="text-xs text-ink-400 mb-3">{AUTH_BILLING.orgTeamPanelHint}</p>
+        )}
+        {users.length === 0 ? (
+          <p className="text-sm text-ink-400">{AUTH_BILLING.orgTeamEmpty}</p>
+        ) : (
+          <div className="overflow-x-auto -mx-1">
+            <table className="w-full text-sm min-w-[480px]">
+              <thead>
+                <tr className="border-b border-ink-100 text-left">
+                  <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgContact}</th>
+                  <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgRole}</th>
+                  <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgAccess}</th>
+                  <th className="px-1 py-2 text-xs font-semibold text-ink-500 text-right">{AUTH_BILLING.orgJoined}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((member) => (
+                  <tr key={member.id} className="border-b border-ink-50 last:border-0">
+                    <td className="px-1 py-2.5">
+                      <p className="font-medium text-ink-800">{member.name}</p>
+                      <a href={`mailto:${member.email}`} className="text-xs text-brand-700 hover:underline break-all">
+                        {member.email}
+                      </a>
+                    </td>
+                    <td className="px-1 py-2.5 text-ink-600">{roleLabel(member.role)}</td>
+                    <td className="px-1 py-2.5">
+                      {accessPending ? (
+                        <span className="text-ink-600">{productGrantLabel(member.productGrant)}</span>
+                      ) : (
+                        <div className="flex flex-col gap-1.5 min-w-[9rem]">
+                          <span className="text-ink-700 text-sm">{AUTH_BILLING.orgAccessBuilder}</span>
+                          <label className={`inline-flex items-center gap-2 text-sm ${
+                            panelAvailable ? 'text-ink-600' : 'text-ink-400'
+                          }`}>
+                            <input
+                              type="checkbox"
+                              className="rounded border-ink-300"
+                              checked={grantIncludesPanel(member.productGrant)}
+                              disabled={grantSavingId === member.id || !panelAvailable}
+                              onChange={(e) => {
+                                saveUserAccess(member.id, e.target.checked ? 'both' : 'builder')
+                              }}
+                            />
+                            {AUTH_BILLING.orgAccessPanelAddOn}
+                          </label>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-1 py-2.5 text-ink-500 text-right text-xs">
+                      {member.createdAt ? formatDate(member.createdAt) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
 
       {!accessPending && subscription && (
         <div className="card p-4 mb-6 space-y-3">
@@ -374,7 +512,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
             </button>
           </form>
 
-          {invoices?.length > 0 && (
+          {invoices?.length > 0 ? (
             <div className="mt-4 border-t border-ink-50 pt-3 space-y-2">
               {invoices.slice(0, 6).map(inv => (
                 <div key={inv.id} className="flex justify-between items-center text-sm">
@@ -385,6 +523,8 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
                 </div>
               ))}
             </div>
+          ) : (
+            <p className="text-sm text-ink-400 mt-4">{AUTH_BILLING.noInvoices}</p>
           )}
         </div>
       )}
@@ -737,9 +877,7 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                               <div className="min-w-0">
                                 <p className="font-semibold text-ink-800 truncate">{org.name}</p>
                                 <p className="text-xs text-ink-500 mt-1">
-                                  {org.accessStatus === 'pending' && org.accessRequest?.email
-                                    ? org.accessRequest.email
-                                    : (org.subscription?.planName ?? '—')}
+                                  {org.accessRequest?.email || org.subscription?.planName || '—'}
                                   {' · '}
                                   {org.userCount} users
                                 </p>
@@ -779,9 +917,7 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                               >
                                 <td className="px-4 py-3 font-medium text-ink-800">{org.name}</td>
                                 <td className="px-4 py-3 text-ink-600">
-                                  {org.accessStatus === 'pending' && org.accessRequest?.email
-                                    ? org.accessRequest.email
-                                    : '—'}
+                                  {org.accessRequest?.email || '—'}
                                 </td>
                                 <td className="px-4 py-3 text-ink-600">{org.subscription?.planName ?? '—'}</td>
                                 <td className="px-4 py-3">

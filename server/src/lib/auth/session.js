@@ -22,6 +22,7 @@ export function buildSession(user, organizationName = null, product = {}) {
     canUseBuilder:    product.canUseBuilder !== false,
     canUsePanel:      Boolean(product.canUsePanel),
     panelEnabled:     Boolean(product.panelEnabled),
+    panelAvailable:   Boolean(product.panelAvailable),
     loginAt:          new Date().toISOString(),
   }
 }

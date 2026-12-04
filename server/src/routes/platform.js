@@ -14,7 +14,7 @@ import {
   assertUsernameAvailableInOrg,
   deriveUsernameForOrg,
 } from '../lib/auth/userIdentity.js'
-import { grantFromFlags, hasPanelGrant, resolveProductGrant } from '../lib/auth/productAccess.js'
+import { grantFromFlags, resolveProductGrant } from '../lib/auth/productAccess.js'
 import { appendAudit } from '../lib/audit.js'
 
 const newId = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
@@ -28,7 +28,8 @@ function userResponse(user) {
     name:      user.name || user.username || user.email,
     avatarUrl: user.avatarUrl || null,
     role:      user.role,
-    productGrant: grantFromFlags(user.canUseBuilder !== false, hasPanelGrant(user)),
+    // Stored flags only — same as vendor Team Access (admin role ≠ panel).
+    productGrant: grantFromFlags(user.canUseBuilder !== false, Boolean(user.canUsePanel)),
     createdAt: user.createdAt?.toISOString?.() ?? null,
   }
 }

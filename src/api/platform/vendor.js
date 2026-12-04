@@ -22,6 +22,16 @@ export async function approveVendorOrganization(orgId) {
   })
 }
 
+export async function updateVendorUserAccess(orgId, userId, { productGrant }) {
+  return apiFetch(
+    `/api/vendor/organizations/${encodeURIComponent(orgId)}/users/${encodeURIComponent(userId)}`,
+    {
+      method: 'PATCH',
+      body: { productGrant },
+    },
+  )
+}
+
 export async function createVendorInvoice(orgId, body) {
   return apiFetch(`/api/vendor/organizations/${encodeURIComponent(orgId)}/invoices`, {
     method: 'POST',

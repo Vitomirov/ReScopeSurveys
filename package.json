@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:server": "npm run dev --prefix server",
     "dev:all": "concurrently -n vite,api -c blue,green \"npm run dev\" \"npm run dev:server\"",
-    "dev:docker": "./scripts/dev/start-postgres.sh && VITE_USE_API=true npm run dev:all",
+    "dev:docker": "./scripts/dev/start-postgres.sh && VITE_USE_API=true VITE_PANEL_URL=http://localhost:3010 npm run dev:all",
     "db:up": "./scripts/dev/start-postgres.sh",
     "db:reset": "./scripts/dev/start-postgres.sh --reset",
     "db:generate": "npm run db:generate --prefix server",

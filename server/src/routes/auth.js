@@ -290,6 +290,7 @@ export async function registerAuthRoutes(app) {
       canUseBuilder:    product.canUseBuilder,
       canUsePanel:      product.canUsePanel,
       panelEnabled:     product.panelEnabled,
+      panelAvailable:   product.panelAvailable,
     }
     return { session }
   })

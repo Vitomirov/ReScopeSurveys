@@ -5,8 +5,11 @@ export function panelStartUrl() {
   return `${String(base).replace(/\/$/, '')}/api/auth/builder/start`
 }
 
+/** Builder is always on; panel is optional. Legacy `panel` reads as both. */
+export function grantIncludesPanel(grant) {
+  return grant === 'both' || grant === 'panel'
+}
+
 export function productGrantLabel(grant) {
-  if (grant === 'panel') return 'Panel'
-  if (grant === 'both') return 'Builder and panel'
-  return 'Builder'
+  return grantIncludesPanel(grant) ? 'Builder and panel' : 'Builder'
 }
