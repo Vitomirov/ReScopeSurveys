@@ -35,11 +35,14 @@ export function TotpSettings() {
     return () => { cancelled = true }
   }, [otpauth])
 
+  // Step-up failures (wrong password/code) are 4xx on purpose — not a dead session.
+  const challengeOpts = { skipAuthInvalidate: true }
+
   async function start() {
     setError('')
     setBusy(true)
     try {
-      const data = await apiFetch('/api/auth/totp/setup', { method: 'POST', body: {} })
+      const data = await apiFetch('/api/auth/totp/setup', { method: 'POST', body: {}, ...challengeOpts })
       setSecret(data.secret)
       setOtpauth(data.otpauth)
     } catch (err) {
@@ -53,7 +56,7 @@ export function TotpSettings() {
     setError('')
     setBusy(true)
     try {
-      await apiFetch('/api/auth/totp/enable', { method: 'POST', body: { secret, code } })
+      await apiFetch('/api/auth/totp/enable', { method: 'POST', body: { secret, code }, ...challengeOpts })
       setEnabled(true)
       setSecret('')
       setOtpauth('')
@@ -69,7 +72,11 @@ export function TotpSettings() {
     setError('')
     setBusy(true)
     try {
-      await apiFetch('/api/auth/totp/disable', { method: 'POST', body: { password, code } })
+      await apiFetch('/api/auth/totp/disable', {
+        method: 'POST',
+        body: { password, code },
+        ...challengeOpts,
+      })
       setEnabled(false)
       setPassword('')
       setCode('')

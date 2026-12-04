@@ -419,7 +419,8 @@ export async function registerAuthRoutes(app) {
       return reply.code(400).send({ error: 'Secret and authenticator code are required.' })
     }
     if (!verifyTotpToken(code, secret)) {
-      return reply.code(401).send({ error: 'Invalid authenticator code.', code: 'TOTP_INVALID' })
+      // Authenticated step-up failure — not a dead session (avoid 401 → client logout).
+      return reply.code(400).send({ error: 'Invalid authenticator code.', code: 'TOTP_INVALID' })
     }
     let sealed
     try {
@@ -444,10 +445,13 @@ export async function registerAuthRoutes(app) {
     if (!row) return reply.code(404).send({ error: 'User not found.' })
     if (!row.totpEnabled) return { enabled: false }
     if (!(await verifyPassword(password || '', row.passwordHash))) {
-      return reply.code(401).send({ error: 'Current password is incorrect.' })
+      return reply.code(400).send({ error: 'Current password is incorrect.', code: 'PASSWORD_INVALID' })
     }
     const totp = assertTotpIfEnabled(row, code)
-    if (!totp.ok) return reply.code(401).send({ error: totp.error, code: totp.code })
+    if (!totp.ok) {
+      const status = totp.code === 'TOTP_KEY_MISSING' ? 503 : 400
+      return reply.code(status).send({ error: totp.error, code: totp.code })
+    }
     await app.prisma.user.update({
       where: { id: row.id },
       data: { totpSecret: null, totpEnabled: false },
