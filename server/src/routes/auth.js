@@ -9,7 +9,12 @@ import { validatePassword } from '../lib/auth/passwordPolicy.js'
 import { enforceAuthLimits, sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { setAuthCookies, clearAuthCookies, readRefreshToken } from '../lib/auth/cookies.js'
 import { buildSession, signToken, issueAuthSession } from '../lib/auth/session.js'
-import { assertOrgAccess, withAccessStatus } from '../lib/auth/orgAccess.js'
+import {
+  assertOrgAccess,
+  buildSignupRequestSnapshot,
+  normalizeOrganizationWebsite,
+  withAccessStatus,
+} from '../lib/auth/orgAccess.js'
 import {
   rotateRefreshToken,
   revokeRefreshToken,
@@ -23,7 +28,10 @@ import {
   assertUsernameAvailableInOrg,
   deriveUsernameForOrg,
 } from '../lib/auth/userIdentity.js'
-import { sendVerificationEmail } from '../lib/auth/accountLinks.js'
+import {
+  notifyPlatformOwnersOfAccessRequest,
+  sendVerificationEmail,
+} from '../lib/auth/accountLinks.js'
 import { catalogPlan } from '../../../shared/planCatalog.js'
 import { loadProductSession } from '../lib/auth/productAccess.js'
 import { appendAudit } from '../lib/audit.js'
@@ -68,7 +76,7 @@ export async function registerAuthRoutes(app) {
     })
     if (limited) return limited
 
-    const { organizationName, name, email, password, intendedPlanId } = request.body ?? {}
+    const { organizationName, organizationWebsite, name, email, password, intendedPlanId } = request.body ?? {}
 
     if (!organizationName?.trim()) {
       return reply.code(400).send({ error: 'Organization name is required.' })
@@ -76,6 +84,9 @@ export async function registerAuthRoutes(app) {
     if (!name?.trim() || !email?.trim() || !password) {
       return reply.code(400).send({ error: 'Name, email, and password are required.' })
     }
+    const websiteCheck = normalizeOrganizationWebsite(organizationWebsite)
+    if (!websiteCheck.ok) return reply.code(400).send({ error: websiteCheck.error })
+
     const passwordCheck = validatePassword(password)
     if (!passwordCheck.ok) return reply.code(400).send({ error: passwordCheck.error })
 
@@ -90,11 +101,16 @@ export async function registerAuthRoutes(app) {
 
     // Create org and admin atomically so a failure never leaves an orphan org behind.
     // Access stays pending until a platform owner approves — no session or billing yet.
+    const signupRequest = buildSignupRequestSnapshot({
+      name: name.trim(),
+      email: emailCheck.email,
+      website: websiteCheck.website,
+      intendedPlanId: intentPlan,
+    })
     const { org, user } = await app.prisma.$transaction(async (tx) => {
-      const settings = withAccessStatus(
-        intentPlan ? { signupIntentPlanId: intentPlan } : {},
-        'pending',
-      )
+      // Plan intent lives only on signupRequest (single source); reader still
+      // accepts legacy settings.signupIntentPlanId for older pending rows.
+      const settings = withAccessStatus({ signupRequest }, 'pending')
       const org = await tx.organization.create({
         data: {
           name: organizationName.trim(),
@@ -121,6 +137,15 @@ export async function registerAuthRoutes(app) {
     if (!user.emailVerifiedAt) {
       sendVerificationEmail(app, user).catch(err => request.log.error(err, 'verification email failed'))
     }
+    notifyPlatformOwnersOfAccessRequest(app, {
+      organizationName: org.name,
+      requesterName: user.name,
+      requesterEmail: user.email,
+      organizationWebsite: websiteCheck.website,
+      intendedPlanId: intentPlan,
+      requestedAt: signupRequest.requestedAt,
+    }).catch(err => request.log.error(err, 'access request notify failed'))
+
     return reply.code(201).send({
       pending: true,
       email: user.email,

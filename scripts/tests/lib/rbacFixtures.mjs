@@ -29,7 +29,13 @@ export async function approveOrgAccess(api, organizationId) {
  * Returns the same shape callers expected from immediate signup sessions.
  */
 export async function signupApprovedOrg(api, body) {
-  const signup = await api('/api/auth/signup', { method: 'POST', body })
+  const signup = await api('/api/auth/signup', {
+    method: 'POST',
+    body: {
+      organizationWebsite: 'https://example.com',
+      ...body,
+    },
+  })
   assert.equal(signup.status, 201, JSON.stringify(signup.data))
   assert.equal(signup.data.pending, true)
   assert.ok(signup.data.organizationId)

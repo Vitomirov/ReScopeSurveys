@@ -30,6 +30,7 @@ export const AUTH_LOGIN_WELCOME = {
 
 export const AUTH_VALIDATION = {
   orgRequired:         'Please enter an organization name.',
+  websiteRequired:     'Please enter your organization website.',
   nameRequired:        'Please enter your full name.',
   credentialsRequired: 'Please enter an email and password.',
   passwordMinLength:   'Password must be at least 8 characters.',
@@ -48,7 +49,7 @@ export const AUTH_ERRORS = {
   sessionInvalid:      'Session is no longer valid. Please sign in again.',
   forbidden:           'You don\'t have permission to do that.',
   accessPending:       'Your organization is waiting for platform approval before you can sign in.',
-  signupPending:       'Request submitted. You can sign in after the platform owner approves your organization.',
+  signupPending:       'Request submitted. We review B2B access requests shortly — you can sign in after approval.',
 }
 
 /** Emailed one-time-link flows: forgot / reset password, accept invite, verify email. */
@@ -166,9 +167,15 @@ export const AUTH_BILLING = {
   searchOrgs:          'Search organizations…',
   noOrgs:              'No organizations yet',
   platformEmptyHint:   'Customer organizations will appear here once they sign up.',
-  accessPending:       'Pending approval',
   approveOrg:          'Approve access',
-  approveOrgHint:      'This organization requested access. Approving starts their free trial and lets them sign in.',
+  approveOrgHint:      'Approving starts their free trial and lets them sign in.',
+  approveOrgRequest:   'Access request',
+  approveOrgOrg:       'Organization',
+  approveOrgWebsite:   'Website',
+  approveOrgName:      'Contact name',
+  approveOrgEmail:     'Work email',
+  approveOrgPlan:      'Requested plan',
+  approveOrgAt:        'Requested at',
   approveOrgSuccess:   'Organization approved. They can sign in now.',
   approvingOrg:        'Approving…',
   dangerZone:          'Danger zone',

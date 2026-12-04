@@ -26,6 +26,7 @@ test('signup creates a pending access request without a session', async () => {
     method: 'POST',
     body: {
       organizationName: `Test Org ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'Test Owner',
       email,
       password,
@@ -110,6 +111,7 @@ test('duplicate email is rejected', async () => {
     method: 'POST',
     body: {
       organizationName: 'Another Org',
+      organizationWebsite: 'https://example.com',
       name: 'Dup User',
       email,
       password,
@@ -124,6 +126,7 @@ test('same local-part in different orgs both succeed', async () => {
     method: 'POST',
     body: {
       organizationName: `Org A ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'John A',
       email: `${localPart}@a.com`,
       password,
@@ -136,6 +139,7 @@ test('same local-part in different orgs both succeed', async () => {
     method: 'POST',
     body: {
       organizationName: `Org B ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'John B',
       email: `${localPart}@b.com`,
       password,
@@ -148,6 +152,7 @@ test('same local-part in different orgs both succeed', async () => {
 test('admin derives disambiguated usernames for same local-part in one org', async () => {
   const provisioned = await signupApprovedOrg(api, {
     organizationName: `Username Org ${unique}`,
+      organizationWebsite: 'https://example.com',
     name: 'Admin',
     email: `admin_${unique}@test.com`,
     password,
@@ -223,6 +228,7 @@ test('signup validates required fields and password length', async () => {
     method: 'POST',
     body: {
       organizationName: `Short PW ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'Test',
       email: `shortpw_${unique}@test.com`,
       password: 'abc',

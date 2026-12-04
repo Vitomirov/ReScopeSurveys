@@ -13,6 +13,7 @@ import {
 } from '../lib/billing/billingPlans.js'
 import { ensureOrgBilling, provisionOrgBilling } from '../lib/billing/billingDefaults.js'
 import {
+  accessRequestFromSettings,
   accessStatusFromSettings,
   isOrgAccessApproved,
   withAccessStatus,
@@ -39,6 +40,13 @@ import { appendAudit } from '../lib/audit.js'
 import { loadConfig } from '../config.js'
 
 const adminOnly = requireRole(ROLES.ADMIN)
+
+const pendingAdminSelect = {
+  where: { role: ROLES.ADMIN },
+  take: 1,
+  orderBy: { createdAt: 'asc' },
+  select: { name: true, email: true },
+}
 
 export async function registerBillingRoutes(app) {
   app.get('/api/billing/notifications', { preHandler: adminOnly }, async (request) => {
@@ -276,22 +284,29 @@ export async function registerVendorRoutes(app) {
       orderBy: { name: 'asc' },
       include: {
         subscription: true,
+        users: pendingAdminSelect,
         _count: { select: { users: true, surveys: true } },
       },
     })
 
     return {
-      organizations: orgs.map(org => ({
-        id:           org.id,
-        name:         org.name,
-        createdAt:    org.createdAt.toISOString(),
-        userCount:    org._count.users,
-        surveyCount:  org._count.surveys,
-        accessStatus: accessStatusFromSettings(org.settings),
-        subscription: org.subscription
-          ? serializeSubscription(org.subscription)
-          : null,
-      })),
+      organizations: orgs.map(org => {
+        const accessStatus = accessStatusFromSettings(org.settings)
+        return {
+          id:           org.id,
+          name:         org.name,
+          createdAt:    org.createdAt.toISOString(),
+          userCount:    org._count.users,
+          surveyCount:  org._count.surveys,
+          accessStatus,
+          accessRequest: accessStatus === 'pending'
+            ? accessRequestFromSettings(org, org.users[0] || null)
+            : null,
+          subscription: org.subscription
+            ? serializeSubscription(org.subscription)
+            : null,
+        }
+      }),
     }
   })
 
@@ -300,6 +315,7 @@ export async function registerVendorRoutes(app) {
       where: { id: request.params.orgId },
       include: {
         subscription: true,
+        users: pendingAdminSelect,
         invoices: { orderBy: { createdAt: 'desc' }, take: 24 },
         _count: { select: { users: true, surveys: true } },
       },
@@ -322,6 +338,9 @@ export async function registerVendorRoutes(app) {
         surveyCount:  org._count.surveys,
         surveyDomain: readSurveyDomain(org.settings),
         accessStatus,
+        accessRequest: accessStatus === 'pending'
+          ? accessRequestFromSettings(org, org.users[0] || null)
+          : null,
       },
       subscription: subscription ? serializeSubscription(subscription) : null,
       invoices:     org.invoices.map(serializeInvoice),

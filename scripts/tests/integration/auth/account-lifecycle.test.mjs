@@ -40,7 +40,13 @@ before(async () => {
   const pending = createCookieClient(BASE)
   const signup = await pending.request('/api/auth/signup', {
     method: 'POST',
-    body: { organizationName: `Lifecycle Org ${unique}`, name: 'Lifecycle Admin', email: adminEmail, password },
+    body: {
+      organizationName: `Lifecycle Org ${unique}`,
+      organizationWebsite: 'https://lifecycle.example.com',
+      name: 'Lifecycle Admin',
+      email: adminEmail,
+      password,
+    },
   })
   assert.equal(signup.status, 201)
   assert.equal(signup.data.pending, true)

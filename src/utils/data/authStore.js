@@ -101,12 +101,19 @@ export async function login(email, password, code) {
   return { ok: true, session }
 }
 
-export async function signup({ organizationName, name, email, password, intendedPlanId }) {
+export async function signup({ organizationName, organizationWebsite, name, email, password, intendedPlanId }) {
   if (useApi) {
     try {
       const data = await apiFetch('/api/auth/signup', {
         method: 'POST',
-        body: JSON.stringify({ organizationName, name, email, password, intendedPlanId }),
+        body: JSON.stringify({
+          organizationName,
+          organizationWebsite,
+          name,
+          email,
+          password,
+          intendedPlanId,
+        }),
       })
       if (data.pending) {
         return { ok: true, pending: true, email: data.email }

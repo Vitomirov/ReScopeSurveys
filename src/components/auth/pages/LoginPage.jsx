@@ -19,6 +19,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
   }, [initialMode])
 
   const [organizationName, setOrganizationName] = useState('')
+  const [organizationWebsite, setOrganizationWebsite] = useState('')
   const [name,     setName]     = useState('')
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
@@ -53,6 +54,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
 
     if (isSignup) {
       if (!organizationName.trim()) { setError(AUTH_VALIDATION.orgRequired); return }
+      if (!organizationWebsite.trim()) { setError(AUTH_VALIDATION.websiteRequired); return }
       if (!name.trim())            { setError(AUTH_VALIDATION.nameRequired); return }
       if (!email.trim() || !password) { setError(AUTH_VALIDATION.credentialsRequired); return }
       if (password.length < 8)     { setError(AUTH_VALIDATION.passwordMinLength); return }
@@ -61,6 +63,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
       setLoading(true)
       const result = await signup({
         organizationName,
+        organizationWebsite,
         name,
         email,
         password,
@@ -146,6 +149,21 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
               placeholder="Acme Research"
               className="input-base"
             />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-ink-600 block mb-1">Organization website</label>
+            <input
+              type="url"
+              value={organizationWebsite}
+              onChange={e => setOrganizationWebsite(e.target.value)}
+              autoComplete="url"
+              placeholder="https://company.com"
+              className="input-base"
+            />
+            <p className="text-[11px] text-ink-400 mt-1">
+              Company site helps us confirm this is a professional research team.
+            </p>
           </div>
 
           <div>

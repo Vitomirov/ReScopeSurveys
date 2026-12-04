@@ -16,6 +16,7 @@ import {
 import { InlineLoader, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
 import { normalizeSurveyDomain } from '@shared/surveyUrl.js'
+import { catalogPlan } from '@shared/planCatalog.js'
 import {
   AppShell,
   APP_SHELL_GRID,
@@ -208,6 +209,40 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
 
   const { organization, subscription, invoices } = detail
   const accessPending = organization.accessStatus === 'pending'
+  const accessRequest = organization.accessRequest || null
+  const accessRequestRows = accessPending
+    ? [
+        {
+          label: AUTH_BILLING.approveOrgOrg,
+          value: accessRequest?.organizationName || organization.name,
+        },
+        {
+          label: AUTH_BILLING.approveOrgWebsite,
+          value: accessRequest?.website,
+          href: accessRequest?.website || null,
+          external: true,
+        },
+        {
+          label: AUTH_BILLING.approveOrgName,
+          value: accessRequest?.name,
+        },
+        {
+          label: AUTH_BILLING.approveOrgEmail,
+          value: accessRequest?.email,
+          href: accessRequest?.email
+            ? `mailto:${accessRequest.email}?subject=${encodeURIComponent(`Rescope Surveys — ${organization.name}`)}`
+            : null,
+        },
+        {
+          label: AUTH_BILLING.approveOrgPlan,
+          value: catalogPlan(accessRequest?.intendedPlanId)?.name || 'Free Trial',
+        },
+        {
+          label: AUTH_BILLING.approveOrgAt,
+          value: accessRequest?.requestedAt ? formatDate(accessRequest.requestedAt) : null,
+        },
+      ].filter((row) => Boolean(row.value))
+    : []
 
   return (
     <div>
@@ -231,8 +266,32 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
 
       {accessPending && (
         <div className="card p-4 mb-6 border-amber-200 bg-amber-50/40 space-y-3">
-          <h4 className="text-sm font-semibold text-ink-800">{AUTH_BILLING.accessPending}</h4>
+          <h4 className="text-sm font-semibold text-ink-800">{AUTH_BILLING.approveOrgRequest}</h4>
           <p className="text-sm text-ink-600 leading-relaxed">{AUTH_BILLING.approveOrgHint}</p>
+          {accessRequestRows.length > 0 && (
+            <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              {accessRequestRows.map((row) => (
+                <div key={row.label}>
+                  <dt className="text-xs text-ink-500">{row.label}</dt>
+                  <dd className="font-medium text-ink-800 break-all">
+                    {row.href ? (
+                      <a
+                        href={row.href}
+                        {...(row.external
+                          ? { target: '_blank', rel: 'noopener noreferrer' }
+                          : {})}
+                        className="text-brand-700 hover:text-brand-800 underline-offset-2 hover:underline"
+                      >
+                        {row.value}
+                      </a>
+                    ) : (
+                      row.value
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <button
             type="button"
             onClick={approveAccess}
@@ -678,7 +737,9 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                               <div className="min-w-0">
                                 <p className="font-semibold text-ink-800 truncate">{org.name}</p>
                                 <p className="text-xs text-ink-500 mt-1">
-                                  {org.subscription?.planName ?? '—'}
+                                  {org.accessStatus === 'pending' && org.accessRequest?.email
+                                    ? org.accessRequest.email
+                                    : (org.subscription?.planName ?? '—')}
                                   {' · '}
                                   {org.userCount} users
                                 </p>
@@ -701,6 +762,7 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                           <thead>
                             <tr className="border-b border-ink-100 bg-ink-50/60">
                               <th className="text-left px-4 py-2.5 text-xs font-semibold text-ink-500 uppercase tracking-wider">Organization</th>
+                              <th className="text-left px-4 py-2.5 text-xs font-semibold text-ink-500 uppercase tracking-wider">Contact</th>
                               <th className="text-left px-4 py-2.5 text-xs font-semibold text-ink-500 uppercase tracking-wider">Plan</th>
                               <th className="text-left px-4 py-2.5 text-xs font-semibold text-ink-500 uppercase tracking-wider">Status</th>
                               <th className="text-right px-4 py-2.5 text-xs font-semibold text-ink-500 uppercase tracking-wider">Users</th>
@@ -716,6 +778,11 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                 onClick={() => setSelectedId(org.id)}
                               >
                                 <td className="px-4 py-3 font-medium text-ink-800">{org.name}</td>
+                                <td className="px-4 py-3 text-ink-600">
+                                  {org.accessStatus === 'pending' && org.accessRequest?.email
+                                    ? org.accessRequest.email
+                                    : '—'}
+                                </td>
                                 <td className="px-4 py-3 text-ink-600">{org.subscription?.planName ?? '—'}</td>
                                 <td className="px-4 py-3">
                                   {org.accessStatus === 'pending'

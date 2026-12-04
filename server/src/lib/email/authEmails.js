@@ -72,3 +72,62 @@ export function resetPasswordEmail({ appUrl, token, name, expiresInMinutes }) {
     }),
   }
 }
+
+/** Platform-owner alert when a public signup requests access. */
+export function accessRequestEmail({
+  appUrl,
+  organizationName,
+  requesterName,
+  requesterEmail,
+  organizationWebsite,
+  intendedPlanName,
+  requestedAt,
+}) {
+  const link = `${String(appUrl || '').replace(/\/$/, '')}/#/`
+  const details = [
+    ['Organization', organizationName],
+    ['Website', organizationWebsite],
+    ['Contact name', requesterName],
+    ['Email', requesterEmail],
+    ['Requested plan', intendedPlanName || 'Free Trial'],
+    ['Requested at', requestedAt || '—'],
+  ]
+  const detailText = details.map(([label, value]) => `${label}: ${value || '—'}`).join('\n')
+  const detailHtml = details.map(([label, value]) => {
+    let cell = escapeHtml(value || '—')
+    if (label === 'Website' && value) {
+      cell = `<a href="${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
+    } else if (label === 'Email' && value) {
+      cell = `<a href="mailto:${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
+    } else {
+      cell = `<span style="font-weight:600">${cell}</span>`
+    }
+    return `<tr>
+      <td style="padding:4px 12px 4px 0;color:#6b7280;vertical-align:top;white-space:nowrap">${escapeHtml(label)}</td>
+      <td style="padding:4px 0;color:#111827">${cell}</td>
+    </tr>`
+  }).join('')
+
+  const heading = 'New access request'
+  const intro = `${requesterName || 'Someone'} requested access for ${organizationName || 'a new organization'}. Review the details below and approve them in the platform console.`
+  const footer = 'Open the platform console while signed in as the platform owner to approve or delete this organization.'
+
+  const text = [heading, '', intro, '', detailText, '', `Open console: ${link}`, '', footer].join('\n')
+  const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.5">
+  <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(heading)}</h2>
+  <p style="margin:0 0 16px">${escapeHtml(intro)}</p>
+  <table style="border-collapse:collapse;margin:0 0 20px;font-size:14px">${detailHtml}</table>
+  <p style="margin:0 0 20px">
+    <a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Open platform console</a>
+  </p>
+  <p style="margin:0 0 8px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:<br>${escapeHtml(link)}</p>
+  <p style="margin:0;font-size:12px;color:#6b7280">${escapeHtml(footer)}</p>
+</div>`.trim()
+
+  return {
+    subject: `Access request: ${organizationName || 'new organization'}`,
+    text,
+    html,
+  }
+}
