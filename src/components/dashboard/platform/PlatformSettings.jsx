@@ -13,7 +13,6 @@ import {
   fetchSurveyTypes, createSurveyType, updateSurveyTypeApi, deleteSurveyTypeApi,
 } from '@/api/platform/platform'
 import { fetchBillingOverview } from '@/api/platform/billing'
-import { fetchImportCapabilities } from '@/api/survey/import'
 import { canViewBilling } from '@/utils/platform/permissions'
 
 const BrandKitPanel = lazy(() =>
@@ -33,6 +32,7 @@ const BASE_SETTINGS_TABS = [
   ['lists', 'Classification labels'],
   ['brandKit', 'Branding'],
   ['domain', 'Domain'],
+  ['integrations', 'Integration keys'],
 ]
 
 const TAB_FALLBACK = (
@@ -110,22 +110,15 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
   const [topics,  setTopics]  = useState(() => emptyIfApi(loadTopics))
   const [surveyTypes, setSurveyTypes] = useState(() => emptyIfApi(loadSurveyTypes))
   const [billingOverview, setBillingOverview] = useState(null)
-  const [canSurveyImport, setCanSurveyImport] = useState(false)
   const [tab,     setTab]     = useState('lists')
   const [loadingLists, setLoadingLists] = useState(useApi)
 
   const listsLoaded = useRef(!useApi)
 
   const settingsTabs = useMemo(() => {
-    let tabs = [...BASE_SETTINGS_TABS]
-    if (canSurveyImport) {
-      tabs = [...tabs, ['integrations', 'Integration keys']]
-    }
-    if (canViewBilling(session)) {
-      tabs = [...tabs, ['billing', 'Billing']]
-    }
-    return tabs
-  }, [session, canSurveyImport])
+    if (!canViewBilling(session)) return BASE_SETTINGS_TABS
+    return [...BASE_SETTINGS_TABS, ['billing', 'Billing']]
+  }, [session])
 
   const loadLists = useCallback(async () => {
     if (!useApi || listsLoaded.current) return
@@ -164,13 +157,6 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
   useEffect(() => {
     if (useApi) loadLists()
   }, [loadLists])
-
-  useEffect(() => {
-    if (!useApi) return
-    fetchImportCapabilities()
-      .then(data => setCanSurveyImport(Boolean(data?.surveyImport)))
-      .catch(() => setCanSurveyImport(false))
-  }, [])
 
   useEffect(() => {
     if (!useApi || tab !== 'billing') return
@@ -267,7 +253,7 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-bold text-ink-800">Platform Settings</h2>
-            <p className="text-xs text-ink-400 hidden sm:block">Classification labels, branding, domain, and billing</p>
+            <p className="text-xs text-ink-400 hidden sm:block">Classification labels, branding, domain, integrations, and billing</p>
           </div>
           <button onClick={onClose} className="p-2.5 text-ink-400 hover:text-ink-700 hover:bg-ink-100 rounded-lg transition-all min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0">
             <X size={18} />
@@ -331,7 +317,7 @@ export function PlatformSettings({ onClose, session, embedded = false, hideHeade
           </Suspense>
         ) : tab === 'integrations' ? (
           <Suspense fallback={TAB_FALLBACK}>
-            <IntegrationKeysPanel />
+            <IntegrationKeysPanel embedded />
           </Suspense>
         ) : tab === 'billing' ? (
           <Suspense fallback={TAB_FALLBACK}>
