@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createCookieClient, makeApi } from '../../lib/apiClient.mjs'
+import { signupApprovedOrg } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')
@@ -138,17 +139,13 @@ test('logout clears auth cookies', async () => {
 
 test('refresh reuse returns 401 and revokes the family', async () => {
   const signupApi = makeApi(BASE, { injectTokenFromCookie: false })
-  const signup = await signupApi('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Cookie Org ${unique}`,
-      name: 'Cookie Admin',
-      email: signupEmail,
-      password,
-    },
+  const provisioned = await signupApprovedOrg(signupApi, {
+    organizationName: `Cookie Org ${unique}`,
+    name: 'Cookie Admin',
+    email: signupEmail,
+    password,
   })
-  assert.equal(signup.status, 201)
-  const firstRefresh = signup.cookies.rs_refresh
+  const firstRefresh = provisioned.cookies.rs_refresh
   assert.ok(firstRefresh)
 
   const rotator = createCookieClient(BASE)
@@ -157,7 +154,7 @@ test('refresh reuse returns 401 and revokes the family', async () => {
     method: 'POST',
     cookies: {
       rs_refresh: firstRefresh,
-      rs_csrf: signup.cookies.rs_csrf,
+      rs_csrf: provisioned.cookies.rs_csrf,
     },
   })
   assert.equal(rotated.status, 200)
@@ -169,7 +166,7 @@ test('refresh reuse returns 401 and revokes the family', async () => {
     method: 'POST',
     cookies: {
       rs_refresh: firstRefresh,
-      rs_csrf: signup.cookies.rs_csrf,
+      rs_csrf: provisioned.cookies.rs_csrf,
     },
   })
   assert.equal(reuse.status, 401)
@@ -185,16 +182,12 @@ test('self-service password change revokes other sessions but keeps current devi
   const oldPassword = 'testpass123'
   const newPassword = 'newpass456'
 
-  const signup = await signupApi('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `PW Self Org ${unique}`,
-      name: 'PW Self User',
-      email: pwEmail,
-      password: oldPassword,
-    },
+  await signupApprovedOrg(signupApi, {
+    organizationName: `PW Self Org ${unique}`,
+    name: 'PW Self User',
+    email: pwEmail,
+    password: oldPassword,
   })
-  assert.equal(signup.status, 201)
 
   const sessionA = createCookieClient(BASE)
   const loginA = await sessionA.request('/api/auth/login', {
@@ -255,18 +248,14 @@ test('admin password reset revokes victim sessions', async () => {
   const oldPassword = 'testpass123'
   const newPassword = 'adminreset789'
 
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `PW Admin Org ${unique}`,
-      name: 'PW Admin',
-      email: adminEmail,
-      password: oldPassword,
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `PW Admin Org ${unique}`,
+    name: 'PW Admin',
+    email: adminEmail,
+    password: oldPassword,
   })
-  assert.equal(signup.status, 201)
-  const orgId = signup.data.session.organizationId
-  const adminToken = signup.cookies.rs_access
+  const orgId = provisioned.organizationId
+  const adminToken = provisioned.cookies.rs_access
 
   const vendorLogin = await api('/api/auth/login', {
     method: 'POST',

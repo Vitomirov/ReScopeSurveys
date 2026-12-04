@@ -7,6 +7,7 @@
 import { setAuthCookies } from './cookies.js'
 import { createRefreshToken } from './refreshTokens.js'
 import { loadProductSession } from './productAccess.js'
+import { assertOrgAccess } from './orgAccess.js'
 
 export function buildSession(user, organizationName = null, product = {}) {
   return {
@@ -21,6 +22,7 @@ export function buildSession(user, organizationName = null, product = {}) {
     canUseBuilder:    product.canUseBuilder !== false,
     canUsePanel:      Boolean(product.canUsePanel),
     panelEnabled:     Boolean(product.panelEnabled),
+    panelAvailable:   Boolean(product.panelAvailable),
     loginAt:          new Date().toISOString(),
   }
 }
@@ -38,11 +40,20 @@ export function signToken(app, session, tokenVersion = 0) {
   })
 }
 
+/**
+ * Issue cookies + session, or refuse when the org is waiting for approval.
+ * @returns {{ ok: true, session: object } | { ok: false, error: string, code: string }}
+ */
 export async function issueAuthSession(app, reply, user, organizationName = null) {
+  const access = await assertOrgAccess(app.prisma, user.organizationId)
+  if (!access.ok) {
+    return { ok: false, error: access.error, code: access.code }
+  }
+
   const product = await loadProductSession(app.prisma, user)
   const session = buildSession(user, organizationName, product)
   const accessToken = signToken(app, session, user.tokenVersion ?? 0)
   const { rawToken } = await createRefreshToken(app.prisma, user.id)
   setAuthCookies(reply, { accessToken, refreshToken: rawToken })
-  return session
+  return { ok: true, session }
 }

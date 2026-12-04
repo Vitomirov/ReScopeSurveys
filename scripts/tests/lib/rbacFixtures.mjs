@@ -9,23 +9,67 @@ export function surveyId(prefix = 's_rbac') {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
 }
 
+/** Platform owner approves a pending signup org (starts trial billing). */
+export async function approveOrgAccess(api, organizationId) {
+  const vendorLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'vendor@rescopesurveys.local', password: 'vendor123' },
+  })
+  assert.equal(vendorLogin.status, 200, 'vendor login should succeed (run seed)')
+  const approve = await api(`/api/vendor/organizations/${organizationId}/approve`, {
+    method: 'POST',
+    token: vendorLogin.data.token,
+  })
+  assert.equal(approve.status, 200, `approve org ${organizationId}: ${JSON.stringify(approve.data)}`)
+  return { vendorLogin, approve }
+}
+
+/**
+ * Signup → vendor approve → login as the new admin.
+ * Returns the same shape callers expected from immediate signup sessions.
+ */
+export async function signupApprovedOrg(api, body) {
+  const signup = await api('/api/auth/signup', {
+    method: 'POST',
+    body: {
+      organizationWebsite: 'https://example.com',
+      ...body,
+    },
+  })
+  assert.equal(signup.status, 201, JSON.stringify(signup.data))
+  assert.equal(signup.data.pending, true)
+  assert.ok(signup.data.organizationId)
+
+  await approveOrgAccess(api, signup.data.organizationId)
+
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: body.email, password: body.password },
+  })
+  assert.equal(login.status, 200, JSON.stringify(login.data))
+  return {
+    signup,
+    login,
+    organizationId: signup.data.organizationId,
+    session: login.data.session,
+    token: login.data.token,
+    cookies: login.cookies,
+  }
+}
+
 /** Provision a fresh org with one admin and one editor; returns both tokens. */
 export async function provisionOrg(api, unique, { planId = 'starter' } = {}) {
   const adminEmail = `rbac_adm_${unique}@test.com`
   const editorEmail = `rbac_ed_${unique}@test.com`
 
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `RBAC Org ${unique}`,
-      name: 'RBAC Admin',
-      email: adminEmail,
-      password: 'testpass123',
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `RBAC Org ${unique}`,
+    name: 'RBAC Admin',
+    email: adminEmail,
+    password: 'testpass123',
   })
-  assert.equal(signup.status, 201)
-  const adminToken = signup.data.token
-  const adminSession = signup.data.session
+  const adminToken = provisioned.token
+  const adminSession = provisioned.session
 
   if (planId !== 'free_trial') {
     const vendorLogin = await api('/api/auth/login', {

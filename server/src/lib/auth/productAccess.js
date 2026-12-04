@@ -1,25 +1,24 @@
 /**
- * Which products an employee may open. An organization admin can use the
- * builder and the panel. Other employees need an explicit grant. Panel still
- * requires an active Enterprise subscription. Platform owners never get it.
+ * Builder is always available; panel is an explicit per-user add-on that still
+ * requires an active Enterprise subscription. Platform owners never get panel.
  */
 import { isEnterprisePlan } from '../../../../shared/surveyUrl.js'
-import { isAdminRole, isPlatformOwnerRole } from './roles.js'
+import { isPlatformOwnerRole } from './roles.js'
 import { assertOrgActive } from '../billing/planEnforcement.js'
 
-export const PRODUCT_GRANTS = ['builder', 'panel', 'both']
+/** Builder is always included; panel is an Enterprise add-on. Legacy `panel` → both. */
+export const PRODUCT_GRANTS = ['builder', 'both']
 
 export function flagsFromGrant(grant) {
   if (grant === 'builder') return { canUseBuilder: true, canUsePanel: false }
-  if (grant === 'panel') return { canUseBuilder: false, canUsePanel: true }
-  if (grant === 'both') return { canUseBuilder: true, canUsePanel: true }
+  // `panel` alone is not offered — coerce to builder + panel.
+  if (grant === 'both' || grant === 'panel') return { canUseBuilder: true, canUsePanel: true }
   return null
 }
 
 export function grantFromFlags(canUseBuilder, canUsePanel) {
-  if (canUseBuilder && canUsePanel) return 'both'
-  if (canUsePanel) return 'panel'
-  if (canUseBuilder) return 'builder'
+  if (canUsePanel) return 'both'
+  if (canUseBuilder !== false) return 'builder'
   return null
 }
 
@@ -44,7 +43,7 @@ export async function assertPanelAllowed(prisma, organizationId) {
 export async function resolveProductGrant(prisma, organizationId, grant = 'builder') {
   const flags = flagsFromGrant(grant)
   if (!flags) {
-    return { ok: false, error: 'Access must be builder, panel, or both.', code: 'INVALID_GRANT' }
+    return { ok: false, error: 'Access must be builder, or builder and panel.', code: 'INVALID_GRANT' }
   }
   if (flags.canUsePanel) {
     const panel = await assertPanelAllowed(prisma, organizationId)
@@ -53,19 +52,24 @@ export async function resolveProductGrant(prisma, organizationId, grant = 'build
   return { ok: true, ...flags }
 }
 
-/** Organization admins always have the panel grant. Editors use the stored flag. */
+/** Explicit stored grant only — role does not imply panel. */
 export function hasPanelGrant(user) {
   if (!user || isPlatformOwnerRole(user.role)) return false
-  if (isAdminRole(user.role)) return true
   return Boolean(user.canUsePanel)
 }
 
-/** Session fields. Platform owners never receive the customer panel. */
+/**
+ * Session fields. Platform owners never receive the customer panel.
+ * `panelAvailable` = org plan allows panel; `panelEnabled` = this user can open it.
+ */
 export async function loadProductSession(prisma, user) {
   const canUseBuilder = user.canUseBuilder !== false
-  if (!hasPanelGrant(user)) {
-    return { canUseBuilder, canUsePanel: false, panelEnabled: false }
-  }
   const panel = await assertPanelAllowed(prisma, user.organizationId)
-  return { canUseBuilder, canUsePanel: true, panelEnabled: panel.ok }
+  const granted = hasPanelGrant(user)
+  return {
+    canUseBuilder,
+    canUsePanel: granted,
+    panelEnabled: granted && panel.ok,
+    panelAvailable: panel.ok,
+  }
 }

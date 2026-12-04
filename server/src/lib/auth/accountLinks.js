@@ -12,7 +12,15 @@ import {
   issueAuthToken,
   voidPendingTokens,
 } from './authTokens.js'
-import { authLink, inviteEmail, resetPasswordEmail, verifyEmail } from '../email/authEmails.js'
+import { ROLES } from './roles.js'
+import {
+  authLink,
+  accessRequestEmail,
+  inviteEmail,
+  resetPasswordEmail,
+  verifyEmail,
+} from '../email/authEmails.js'
+import { catalogPlan } from '../../../../shared/planCatalog.js'
 
 const HOUR_MS = 60 * 60 * 1000
 
@@ -102,4 +110,40 @@ export async function sendInviteEmail(app, {
     ? authLink(app.config.appUrl, 'accept-invite', rawToken)
     : null
   return { row, acceptUrl }
+}
+
+/**
+ * Email every platform owner about a pending signup access request.
+ * Includes the same fields the requester submitted (never the password).
+ */
+export async function notifyPlatformOwnersOfAccessRequest(app, {
+  organizationName,
+  requesterName,
+  requesterEmail,
+  organizationWebsite = null,
+  intendedPlanId = null,
+  requestedAt = null,
+}) {
+  const owners = await app.prisma.user.findMany({
+    where: { role: ROLES.PLATFORM_OWNER },
+    select: { email: true },
+  })
+  if (!owners.length) return { sent: 0 }
+
+  const plan = intendedPlanId ? catalogPlan(intendedPlanId) : null
+  const payload = accessRequestEmail({
+    appUrl: app.config.appUrl,
+    organizationName,
+    requesterName,
+    requesterEmail,
+    organizationWebsite,
+    intendedPlanName: plan?.name || null,
+    requestedAt,
+  })
+
+  await Promise.all(owners.map((owner) => app.mailer.send({
+    to: owner.email,
+    ...payload,
+  })))
+  return { sent: owners.length }
 }

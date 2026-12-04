@@ -6,10 +6,15 @@
  */
 import { verifyPassword, hashPassword } from '../lib/auth/password.js'
 import { validatePassword } from '../lib/auth/passwordPolicy.js'
-import { provisionOrgBilling } from '../lib/billing/billingDefaults.js'
 import { enforceAuthLimits, sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { setAuthCookies, clearAuthCookies, readRefreshToken } from '../lib/auth/cookies.js'
 import { buildSession, signToken, issueAuthSession } from '../lib/auth/session.js'
+import {
+  assertOrgAccess,
+  buildSignupRequestSnapshot,
+  normalizeOrganizationWebsite,
+  withAccessStatus,
+} from '../lib/auth/orgAccess.js'
 import {
   rotateRefreshToken,
   revokeRefreshToken,
@@ -23,7 +28,10 @@ import {
   assertUsernameAvailableInOrg,
   deriveUsernameForOrg,
 } from '../lib/auth/userIdentity.js'
-import { sendVerificationEmail } from '../lib/auth/accountLinks.js'
+import {
+  notifyPlatformOwnersOfAccessRequest,
+  sendVerificationEmail,
+} from '../lib/auth/accountLinks.js'
 import { catalogPlan } from '../../../shared/planCatalog.js'
 import { loadProductSession } from '../lib/auth/productAccess.js'
 import { appendAudit } from '../lib/audit.js'
@@ -68,7 +76,7 @@ export async function registerAuthRoutes(app) {
     })
     if (limited) return limited
 
-    const { organizationName, name, email, password, intendedPlanId } = request.body ?? {}
+    const { organizationName, organizationWebsite, name, email, password, intendedPlanId } = request.body ?? {}
 
     if (!organizationName?.trim()) {
       return reply.code(400).send({ error: 'Organization name is required.' })
@@ -76,6 +84,9 @@ export async function registerAuthRoutes(app) {
     if (!name?.trim() || !email?.trim() || !password) {
       return reply.code(400).send({ error: 'Name, email, and password are required.' })
     }
+    const websiteCheck = normalizeOrganizationWebsite(organizationWebsite)
+    if (!websiteCheck.ok) return reply.code(400).send({ error: websiteCheck.error })
+
     const passwordCheck = validatePassword(password)
     if (!passwordCheck.ok) return reply.code(400).send({ error: passwordCheck.error })
 
@@ -89,14 +100,23 @@ export async function registerAuthRoutes(app) {
     const intentPlan = intendedPlanId && catalogPlan(intendedPlanId) ? intendedPlanId : null
 
     // Create org and admin atomically so a failure never leaves an orphan org behind.
+    // Access stays pending until a platform owner approves — no session or billing yet.
+    const signupRequest = buildSignupRequestSnapshot({
+      name: name.trim(),
+      email: emailCheck.email,
+      website: websiteCheck.website,
+      intendedPlanId: intentPlan,
+    })
     const { org, user } = await app.prisma.$transaction(async (tx) => {
+      // Plan intent lives only on signupRequest (single source); reader still
+      // accepts legacy settings.signupIntentPlanId for older pending rows.
+      const settings = withAccessStatus({ signupRequest }, 'pending')
       const org = await tx.organization.create({
         data: {
           name: organizationName.trim(),
-          settings: intentPlan ? { signupIntentPlanId: intentPlan } : {},
+          settings,
         },
       })
-      await provisionOrgBilling(tx, org.id)
       const username = await deriveUsernameForOrg(tx, org.id, emailCheck.email)
       const user = await tx.user.create({
         data: {
@@ -113,12 +133,25 @@ export async function registerAuthRoutes(app) {
       return { org, user }
     })
 
-    const session = await issueAuthSession(app, reply, user, org.name)
     // Email delivery must never block or fail account creation.
     if (!user.emailVerifiedAt) {
       sendVerificationEmail(app, user).catch(err => request.log.error(err, 'verification email failed'))
     }
-    return reply.code(201).send({ session })
+    notifyPlatformOwnersOfAccessRequest(app, {
+      organizationName: org.name,
+      requesterName: user.name,
+      requesterEmail: user.email,
+      organizationWebsite: websiteCheck.website,
+      intendedPlanId: intentPlan,
+      requestedAt: signupRequest.requestedAt,
+    }).catch(err => request.log.error(err, 'access request notify failed'))
+
+    return reply.code(201).send({
+      pending: true,
+      email: user.email,
+      organizationId: org.id,
+      organizationName: org.name,
+    })
   })
 
   app.post('/api/auth/login', async (request, reply) => {
@@ -161,7 +194,10 @@ export async function registerAuthRoutes(app) {
       return reply.code(401).send({ error: totp.error, code: totp.code })
     }
 
-    const session = await issueAuthSession(app, reply, user, user.organization?.name)
+    const issued = await issueAuthSession(app, reply, user, user.organization?.name)
+    if (!issued.ok) {
+      return reply.code(403).send({ error: issued.error, code: issued.code })
+    }
     await appendAudit(app.prisma, {
       organizationId: user.organizationId,
       actorId: user.id,
@@ -169,7 +205,7 @@ export async function registerAuthRoutes(app) {
       targetEntity: 'User',
       targetId: user.id,
     })
-    return { session }
+    return { session: issued.session }
   })
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -205,6 +241,11 @@ export async function registerAuthRoutes(app) {
           error: 'Session is no longer valid. Please sign in again.',
           code: 'SESSION_INVALID',
         })
+      }
+      const access = await assertOrgAccess(app.prisma, user.organizationId)
+      if (!access.ok) {
+        clearAuthCookies(reply)
+        return reply.code(403).send({ error: access.error, code: access.code })
       }
       const product = await loadProductSession(app.prisma, user)
       const session = buildSession(user, user.organization?.name, product)
@@ -249,6 +290,7 @@ export async function registerAuthRoutes(app) {
       canUseBuilder:    product.canUseBuilder,
       canUsePanel:      product.canUsePanel,
       panelEnabled:     product.panelEnabled,
+      panelAvailable:   product.panelAvailable,
     }
     return { session }
   })
@@ -318,9 +360,16 @@ export async function registerAuthRoutes(app) {
 
     app.cache.invalidateUser(userId)
 
-    const session = passwordChanged
-      ? await issueAuthSession(app, reply, row, existing.organization?.name)
-      : buildSession(row, existing.organization?.name)
+    let session
+    if (passwordChanged) {
+      const issued = await issueAuthSession(app, reply, row, existing.organization?.name)
+      if (!issued.ok) {
+        return reply.code(403).send({ error: issued.error, code: issued.code })
+      }
+      session = issued.session
+    } else {
+      session = buildSession(row, existing.organization?.name)
+    }
 
     return {
       user: {
@@ -370,7 +419,8 @@ export async function registerAuthRoutes(app) {
       return reply.code(400).send({ error: 'Secret and authenticator code are required.' })
     }
     if (!verifyTotpToken(code, secret)) {
-      return reply.code(401).send({ error: 'Invalid authenticator code.', code: 'TOTP_INVALID' })
+      // Authenticated step-up failure — not a dead session (avoid 401 → client logout).
+      return reply.code(400).send({ error: 'Invalid authenticator code.', code: 'TOTP_INVALID' })
     }
     let sealed
     try {
@@ -395,10 +445,13 @@ export async function registerAuthRoutes(app) {
     if (!row) return reply.code(404).send({ error: 'User not found.' })
     if (!row.totpEnabled) return { enabled: false }
     if (!(await verifyPassword(password || '', row.passwordHash))) {
-      return reply.code(401).send({ error: 'Current password is incorrect.' })
+      return reply.code(400).send({ error: 'Current password is incorrect.', code: 'PASSWORD_INVALID' })
     }
     const totp = assertTotpIfEnabled(row, code)
-    if (!totp.ok) return reply.code(401).send({ error: totp.error, code: totp.code })
+    if (!totp.ok) {
+      const status = totp.code === 'TOTP_KEY_MISSING' ? 503 : 400
+      return reply.code(status).send({ error: totp.error, code: totp.code })
+    }
     await app.prisma.user.update({
       where: { id: row.id },
       data: { totpSecret: null, totpEnabled: false },

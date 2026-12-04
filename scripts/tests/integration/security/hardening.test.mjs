@@ -83,6 +83,7 @@ test('signup spam from the same client is rate limited even with spoofed X-Forwa
       },
       body: JSON.stringify({
         organizationName: `Spam Org ${unique}_${i}`,
+        organizationWebsite: 'https://example.com',
         name: `User ${i}`,
         email: `spam_${unique}_${i}@test.com`,
         password: 'supersecret',

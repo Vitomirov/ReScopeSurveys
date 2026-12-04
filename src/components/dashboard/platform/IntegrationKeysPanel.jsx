@@ -5,10 +5,11 @@ import {
   createIntegrationKey,
   revokeIntegrationKey,
 } from '@/api/survey/import'
-import { CopyButton } from '@/components/ui'
+import { CopyButton, InlineLoader } from '@/components/ui'
 
-export function IntegrationKeysPanel() {
+export function IntegrationKeysPanel({ embedded = false }) {
   const [keys, setKeys] = useState([])
+  const [allowed, setAllowed] = useState(true)
   const [loading, setLoading] = useState(true)
   const [newKey, setNewKey] = useState(null)
   const [name, setName] = useState('Claude MCP')
@@ -19,8 +20,10 @@ export function IntegrationKeysPanel() {
     setLoading(true)
     try {
       const data = await listIntegrationKeys()
+      setAllowed(data.allowed !== false)
       setKeys(data.keys || [])
     } catch {
+      setAllowed(false)
       setKeys([])
     } finally {
       setLoading(false)
@@ -50,33 +53,63 @@ export function IntegrationKeysPanel() {
     await load()
   }
 
+  if (loading) return <InlineLoader label="Loading integration keys…" />
+
+  if (!allowed) {
+    return (
+      <div className={embedded ? '' : 'p-6'}>
+        {!embedded && <h2 className="text-lg font-bold text-ink-800 mb-2">Integration keys</h2>}
+        <p className="text-sm text-ink-500">Integration keys are available on Enterprise plans.</p>
+      </div>
+    )
+  }
+
   const mcpUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/api/integrations/v1/mcp`
     : '/api/integrations/v1/mcp'
   const bearerValue = newKey ? `Bearer ${newKey}` : ''
 
   return (
-    <div className="space-y-4">
+    <div className={`space-y-4 ${embedded ? '' : 'p-6'}`}>
+      {!embedded && (
+        <h2 className="text-lg font-bold text-ink-800">Integration keys</h2>
+      )}
       <p className="text-sm text-ink-500">
         Keys authenticate the Claude MCP connector. Store each key securely — it is shown only once.
       </p>
 
-      <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-3 text-sm space-y-2">
-        <p className="font-medium text-ink-800">Claude custom connector</p>
-        <p className="text-ink-500">
-          In Claude (Web or Desktop): Connectors → Add custom connector → Authentication{' '}
-          <span className="font-medium text-ink-700">No sign-in</span>. Add request header{' '}
-          <code className="text-xs">authorization</code> with value{' '}
-          <code className="text-xs">Bearer &lt;your key&gt;</code>.
-        </p>
-        <p className="text-ink-500">
-          MCP URL (must be a public <code className="text-xs">https://</code> host Claude can reach — not{' '}
-          <code className="text-xs">localhost</code> unless you use a tunnel):
-        </p>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-          <code className="flex-1 text-xs break-all bg-white border border-ink-100 rounded px-1.5 py-0.5 font-mono min-w-0">{mcpUrl}</code>
-          <CopyButton text={mcpUrl} label="Copy URL" />
-        </div>
+      <div className="rounded-xl border border-ink-200 bg-ink-50/60 p-3 text-sm space-y-3">
+        <p className="font-medium text-ink-800">Connect Claude</p>
+        <ol className="list-decimal list-inside space-y-2 text-ink-600 leading-relaxed">
+          <li>
+            Create a key below, then copy the <span className="font-medium text-ink-800">Bearer</span> value
+            (shown once).
+          </li>
+          <li>
+            In Claude (Web or Desktop), open <span className="font-medium text-ink-800">Settings → Connectors</span>.
+          </li>
+          <li>
+            Choose <span className="font-medium text-ink-800">Add custom connector</span>.
+          </li>
+          <li>
+            Paste this as the MCP server URL:
+            <div className="mt-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <code className="flex-1 text-xs break-all bg-white border border-ink-100 rounded px-1.5 py-0.5 font-mono min-w-0">{mcpUrl}</code>
+              <CopyButton text={mcpUrl} label="Copy URL" />
+            </div>
+          </li>
+          <li>
+            Under Authentication, select <span className="font-medium text-ink-800">No sign-in</span>
+            {' '}(do not use OAuth).
+          </li>
+          <li>
+            Add a request header named <code className="text-xs font-mono">authorization</code>
+            {' '}(lowercase). Paste the full <code className="text-xs font-mono">Bearer …</code> value
+            as the header value — include the word <span className="font-medium text-ink-800">Bearer</span>
+            {' '}and the space before the key.
+          </li>
+          <li>Save the connector, then enable it in a Claude chat.</li>
+        </ol>
       </div>
 
       {newKey && (
@@ -98,19 +131,17 @@ export function IntegrationKeysPanel() {
           <input
             value={name}
             onChange={e => setName(e.target.value)}
-            className="mt-1 w-full border border-ink-200 rounded-lg px-3 py-2"
+            className="input-base mt-1 w-full py-2 text-sm"
           />
         </label>
-        <button type="submit" disabled={busy} className="btn-primary h-10 px-4">
+        <button type="submit" disabled={busy} className="btn-primary h-10 px-4 inline-flex items-center gap-1.5">
           <Plus size={15} /> Create key
         </button>
       </form>
       {error && <p className="text-sm text-rose-600">{error}</p>}
 
       <div className="border border-ink-200 rounded-xl overflow-hidden">
-        {loading ? (
-          <p className="p-4 text-sm text-ink-400">Loading…</p>
-        ) : keys.length === 0 ? (
+        {keys.length === 0 ? (
           <p className="p-4 text-sm text-ink-400 flex items-center gap-2">
             <Key size={16} /> No active keys
           </p>

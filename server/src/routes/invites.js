@@ -225,7 +225,10 @@ export async function registerInviteRoutes(app) {
       throw err
     }
 
-    const session = await issueAuthSession(app, reply, user, user.organization?.name)
-    return reply.code(201).send({ session })
+    const issued = await issueAuthSession(app, reply, user, user.organization?.name)
+    if (!issued.ok) {
+      return reply.code(403).send({ error: issued.error, code: issued.code })
+    }
+    return reply.code(201).send({ session: issued.session })
   })
 }

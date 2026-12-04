@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { makeApi } from '../../lib/apiClient.mjs'
+import { makeApi, signupApprovedOrg, approveOrgAccess } from '../../lib/rbacFixtures.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')
@@ -19,28 +19,71 @@ const api = makeApi(BASE)
 
 const unique = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
 const email = `owner_${unique}@test.com`
+const password = 'supersecret'
 
-test('signup creates org + admin and returns a token', async () => {
+test('signup creates a pending access request without a session', async () => {
   const res = await api('/api/auth/signup', {
     method: 'POST',
     body: {
       organizationName: `Test Org ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'Test Owner',
       email,
-      password: 'supersecret',
+      password,
     },
   })
   assert.equal(res.status, 201)
-  assert.ok(res.cookies.rs_access || res.data.token, 'access cookie set')
-  assert.equal(res.data.session.role, 'admin')
-  assert.ok(res.data.session.organizationId)
-  assert.equal(res.data.session.organizationName, `Test Org ${unique}`)
+  assert.equal(res.data.pending, true)
+  assert.equal(res.data.email, email)
+  assert.ok(res.data.organizationId)
+  assert.equal(res.data.organizationName, `Test Org ${unique}`)
+  assert.equal(res.data.session, undefined)
+  assert.equal(res.cookies?.rs_access, undefined)
+
+  const blocked = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  })
+  assert.equal(blocked.status, 403)
+  assert.equal(blocked.data.code, 'ACCESS_PENDING')
+})
+
+test('platform owner approval unlocks login', async () => {
+  const list = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'vendor@rescopesurveys.local', password: 'vendor123' },
+  })
+  assert.equal(list.status, 200)
+
+  const pendingLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  })
+  assert.equal(pendingLogin.status, 403)
+
+  // Resolve org id via a second signup path is unnecessary — re-approve using vendor list.
+  const orgs = await api('/api/vendor/organizations', { token: list.data.token })
+  assert.equal(orgs.status, 200)
+  const org = orgs.data.organizations.find(o => o.name === `Test Org ${unique}`)
+  assert.ok(org, 'pending org should appear in vendor list')
+  assert.equal(org.accessStatus, 'pending')
+
+  await approveOrgAccess(api, org.id)
+
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  })
+  assert.equal(login.status, 200)
+  assert.equal(login.data.session.role, 'admin')
+  assert.equal(login.data.session.organizationName, `Test Org ${unique}`)
+  assert.ok(login.cookies.rs_access || login.data.token, 'access cookie set after approval')
 })
 
 test('login returns organization name in session', async () => {
   const login = await api('/api/auth/login', {
     method: 'POST',
-    body: { email, password: 'supersecret' },
+    body: { email, password },
   })
   assert.equal(login.status, 200)
   assert.equal(login.data.session.organizationName, `Test Org ${unique}`)
@@ -49,7 +92,7 @@ test('login returns organization name in session', async () => {
 test('new org starts empty and isolated', async () => {
   const login = await api('/api/auth/login', {
     method: 'POST',
-    body: { email, password: 'supersecret' },
+    body: { email, password },
   })
   assert.equal(login.status, 200)
   const token = login.data.token
@@ -68,9 +111,10 @@ test('duplicate email is rejected', async () => {
     method: 'POST',
     body: {
       organizationName: 'Another Org',
+      organizationWebsite: 'https://example.com',
       name: 'Dup User',
       email,
-      password: 'supersecret',
+      password,
     },
   })
   assert.equal(res.status, 409)
@@ -82,38 +126,39 @@ test('same local-part in different orgs both succeed', async () => {
     method: 'POST',
     body: {
       organizationName: `Org A ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'John A',
       email: `${localPart}@a.com`,
-      password: 'supersecret',
+      password,
     },
   })
   assert.equal(first.status, 201)
+  assert.equal(first.data.pending, true)
 
   const second = await api('/api/auth/signup', {
     method: 'POST',
     body: {
       organizationName: `Org B ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'John B',
       email: `${localPart}@b.com`,
-      password: 'supersecret',
+      password,
     },
   })
   assert.equal(second.status, 201)
+  assert.equal(second.data.pending, true)
 })
 
 test('admin derives disambiguated usernames for same local-part in one org', async () => {
-  const signup = await api('/api/auth/signup', {
-    method: 'POST',
-    body: {
-      organizationName: `Username Org ${unique}`,
-      name: 'Admin',
-      email: `admin_${unique}@test.com`,
-      password: 'supersecret',
-    },
+  const provisioned = await signupApprovedOrg(api, {
+    organizationName: `Username Org ${unique}`,
+      organizationWebsite: 'https://example.com',
+    name: 'Admin',
+    email: `admin_${unique}@test.com`,
+    password,
   })
-  assert.equal(signup.status, 201)
-  const token = signup.data.token
-  const orgId = signup.data.session.organizationId
+  const token = provisioned.token
+  const orgId = provisioned.organizationId
 
   const vendorLogin = await api('/api/auth/login', {
     method: 'POST',
@@ -132,7 +177,7 @@ test('admin derives disambiguated usernames for same local-part in one org', asy
     token,
     body: {
       email: `john.${unique}@company.com`,
-      password: 'supersecret',
+      password,
       name: 'John A',
       role: 'editor',
     },
@@ -145,7 +190,7 @@ test('admin derives disambiguated usernames for same local-part in one org', asy
     token,
     body: {
       email: `john.${unique}@other.com`,
-      password: 'supersecret',
+      password,
       name: 'John B',
       role: 'editor',
     },
@@ -166,7 +211,7 @@ test('login rejects wrong password with generic message', async () => {
 test('login rejects unknown email with same generic message', async () => {
   const res = await api('/api/auth/login', {
     method: 'POST',
-    body: { email: `nobody_${unique}@test.com`, password: 'supersecret' },
+    body: { email: `nobody_${unique}@test.com`, password },
   })
   assert.equal(res.status, 401)
   assert.equal(res.data.error, 'Invalid email or password.')
@@ -183,6 +228,7 @@ test('signup validates required fields and password length', async () => {
     method: 'POST',
     body: {
       organizationName: `Short PW ${unique}`,
+      organizationWebsite: 'https://example.com',
       name: 'Test',
       email: `shortpw_${unique}@test.com`,
       password: 'abc',

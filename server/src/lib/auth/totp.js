@@ -48,9 +48,15 @@ export function totpKeyUri(accountLabel, secret) {
   return authenticator.keyuri(accountLabel, ISSUER, secret)
 }
 
+export function normalizeTotpToken(token) {
+  return String(token || '').replace(/\s+/g, '').trim()
+}
+
 export function verifyTotpToken(token, secret) {
   try {
-    return authenticator.verify({ token: String(token || '').trim(), secret })
+    const normalized = normalizeTotpToken(token)
+    if (!normalized) return false
+    return authenticator.verify({ token: normalized, secret })
   } catch {
     return false
   }
@@ -62,7 +68,7 @@ export function verifyTotpToken(token, secret) {
  */
 export function assertTotpIfEnabled(user, code) {
   if (!user?.totpEnabled) return { ok: true }
-  if (!String(code || '').trim()) {
+  if (!normalizeTotpToken(code)) {
     return { ok: false, code: 'TOTP_REQUIRED', error: 'Authenticator code required.' }
   }
   let secret

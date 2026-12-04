@@ -90,6 +90,7 @@ test('enrolled authenticator accepts only the current code', () => {
   const user = { totpEnabled: true, totpSecret: sealTotpSecret(secret) }
   const code = authenticator.generate(secret)
   assert.equal(verifyTotpToken(code, secret), true)
+  assert.equal(verifyTotpToken(`${code.slice(0, 3)} ${code.slice(3)}`, secret), true)
   assert.deepEqual(assertTotpIfEnabled(user, code).ok, true)
   assert.equal(assertTotpIfEnabled(user, '000000').code, 'TOTP_INVALID')
 })

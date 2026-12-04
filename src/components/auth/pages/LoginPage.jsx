@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Eye, EyeOff, AlertCircle } from 'lucide-react'
 import { login, signup, DEFAULT_CREDENTIALS } from '@/utils/data/authStore'
 import { prefetchForRoute } from '@/utils/routing/routePrefetch'
-import { AUTH_ACCOUNT, AUTH_COPY, AUTH_VALIDATION } from '@/constants/auth/authCopy'
+import { AUTH_ACCOUNT, AUTH_COPY, AUTH_ERRORS, AUTH_VALIDATION } from '@/constants/auth/authCopy'
 import { useApi } from '@/config/api'
 import { SignupPlanPanelAside, SignupPlanPanelCompact } from '@/components/auth/layout/SignupPlanPanel.jsx'
 import { LoginWelcomePanelAside, LoginWelcomePanelCompact } from '@/components/auth/layout/LoginWelcomePanel.jsx'
@@ -19,6 +19,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
   }, [initialMode])
 
   const [organizationName, setOrganizationName] = useState('')
+  const [organizationWebsite, setOrganizationWebsite] = useState('')
   const [name,     setName]     = useState('')
   const [email,    setEmail]    = useState('')
   const [password, setPassword] = useState('')
@@ -27,6 +28,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
   const [totpRequired, setTotpRequired] = useState(false)
   const [totpCode, setTotpCode] = useState('')
   const [error,    setError]    = useState('')
+  const [notice,   setNotice]   = useState('')
   const [loading,  setLoading]  = useState(false)
 
   const isSignup = mode === 'signup'
@@ -34,6 +36,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
   const switchMode = (next) => {
     setMode(next)
     setError('')
+    setNotice('')
     setPassword('')
     setConfirm('')
     setShowPass(false)
@@ -47,9 +50,11 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setNotice('')
 
     if (isSignup) {
       if (!organizationName.trim()) { setError(AUTH_VALIDATION.orgRequired); return }
+      if (!organizationWebsite.trim()) { setError(AUTH_VALIDATION.websiteRequired); return }
       if (!name.trim())            { setError(AUTH_VALIDATION.nameRequired); return }
       if (!email.trim() || !password) { setError(AUTH_VALIDATION.credentialsRequired); return }
       if (password.length < 8)     { setError(AUTH_VALIDATION.passwordMinLength); return }
@@ -58,12 +63,22 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
       setLoading(true)
       const result = await signup({
         organizationName,
+        organizationWebsite,
         name,
         email,
         password,
         intendedPlanId: normalizeSignupPlanId(signupPlanId),
       })
       setLoading(false)
+      if (result.ok && result.pending) {
+        setMode('login')
+        setPassword('')
+        setConfirm('')
+        setShowPass(false)
+        if (initialMode === 'signup' || signupPlanId) nav('login')
+        setNotice(AUTH_ERRORS.signupPending)
+        return
+      }
       if (result.ok) {
         prefetchForRoute({ session: result.session })
         onLogin(result.session)
@@ -78,6 +93,10 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
     if (result.code === 'TOTP_REQUIRED') {
       setTotpRequired(true)
       setError('Enter the code from your authenticator app.')
+      return
+    }
+    if (result.code === 'ACCESS_PENDING') {
+      setError(result.error || AUTH_ERRORS.accessPending)
       return
     }
     if (result.ok) {
@@ -130,6 +149,21 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
               placeholder="Acme Research"
               className="input-base"
             />
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-ink-600 block mb-1">Organization website</label>
+            <input
+              type="url"
+              value={organizationWebsite}
+              onChange={e => setOrganizationWebsite(e.target.value)}
+              autoComplete="url"
+              placeholder="https://company.com"
+              className="input-base"
+            />
+            <p className="text-[11px] text-ink-400 mt-1">
+              Company site helps us confirm this is a professional research team.
+            </p>
           </div>
 
           <div>
@@ -220,6 +254,13 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
             placeholder="Re-enter password"
             className="input-base"
           />
+        </div>
+      )}
+
+      {notice && !error && (
+        <div className="flex items-center gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+          <AlertCircle size={14} className="text-emerald-600 shrink-0" />
+          <p className="text-sm text-emerald-800">{notice}</p>
         </div>
       )}
 

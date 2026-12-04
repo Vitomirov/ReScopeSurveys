@@ -30,6 +30,7 @@ export const AUTH_LOGIN_WELCOME = {
 
 export const AUTH_VALIDATION = {
   orgRequired:         'Please enter an organization name.',
+  websiteRequired:     'Please enter your organization website.',
   nameRequired:        'Please enter your full name.',
   credentialsRequired: 'Please enter an email and password.',
   passwordMinLength:   'Password must be at least 8 characters.',
@@ -47,6 +48,8 @@ export const AUTH_ERRORS = {
   sessionExpired:      'Session expired. Please sign in again.',
   sessionInvalid:      'Session is no longer valid. Please sign in again.',
   forbidden:           'You don\'t have permission to do that.',
+  accessPending:       'Your organization is waiting for platform approval before you can sign in.',
+  signupPending:       'Request submitted. We review B2B access requests shortly — you can sign in after approval.',
 }
 
 /** Emailed one-time-link flows: forgot / reset password, accept invite, verify email. */
@@ -105,6 +108,9 @@ export const AUTH_TEAM = {
   revokeInvite:        'Revoke',
   inviteResent:        'Invitation re-sent — the previous link no longer works.',
   passwordSelfService: 'Members change their own password from My account, or use “Forgot password?” on the sign-in page.',
+  accessBuilder:       'Builder',
+  accessPanelAddOn:    'Include panel',
+  accessPanelHint:     'Panel requires the Enterprise plan on this organization.',
 }
 
 export const AUTH_PROFILE = {
@@ -164,6 +170,29 @@ export const AUTH_BILLING = {
   searchOrgs:          'Search organizations…',
   noOrgs:              'No organizations yet',
   platformEmptyHint:   'Customer organizations will appear here once they sign up.',
+  approveOrg:          'Approve access',
+  approveOrgHint:      'Approving starts their free trial and lets them sign in.',
+  approveOrgRequest:   'Access request',
+  approveOrgEmail:     'Work email',
+  approveOrgPlan:      'Requested plan',
+  approveOrgAt:        'Requested at',
+  approveOrgSuccess:   'Organization approved. They can sign in now.',
+  approvingOrg:        'Approving…',
+  orgWebsite:          'Website',
+  orgContact:          'Contact',
+  orgJoined:           'Joined',
+  orgSeats:            'Seats',
+  orgSurveys:          'Surveys',
+  orgResponses:        'Responses',
+  orgRenews:           'Renews / trial ends',
+  orgTeam:             'Team',
+  orgTeamEmpty:        'No users in this organization.',
+  orgTeamPanelHint:    'Panel requires Enterprise. Upgrade the subscription first.',
+  orgRole:             'Role',
+  orgAccess:           'Access',
+  orgAccessBuilder:    'Builder',
+  orgAccessPanelAddOn: 'Include panel',
+  orgAccessSaved:      'User access updated.',
   dangerZone:          'Danger zone',
   deleteOrg:           'Delete organization',
   deleteOrgHint:       'Permanently remove this organization, all users, surveys, responses, and billing records. This cannot be undone.',
