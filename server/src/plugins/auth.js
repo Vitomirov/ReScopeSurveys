@@ -26,6 +26,13 @@ const PUBLIC_EXACT = new Set([
 ])
 const PUBLIC_PREFIXES = ['/api/public/', '/api/internal/', '/api/integrations/']
 
+/** Allowed while mustChangePassword is set — profile update clears the flag. */
+const PASSWORD_CHANGE_ALLOWED = new Set([
+  '/api/auth/me',
+  '/api/auth/logout',
+  '/api/auth/refresh',
+])
+
 function isPublicRoute(url) {
   const path = url.split('?')[0]
   if (PUBLIC_EXACT.has(path)) return true
@@ -107,6 +114,7 @@ export async function registerAuth(app, { jwtSecret, jwtExpiresIn, authAllowBear
             email: true,
             name: true,
             tokenVersion: true,
+            mustChangePassword: true,
             canUseBuilder: true,
             canUsePanel: true,
             organization: { select: { name: true } },
@@ -132,6 +140,15 @@ export async function registerAuth(app, { jwtSecret, jwtExpiresIn, authAllowBear
       return authError(reply, {
         error: 'Session is no longer valid. Please sign in again.',
         code: 'SESSION_INVALID',
+      })
+    }
+
+    const path = request.url.split('?')[0]
+    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED.has(path)) {
+      return authError(reply, {
+        status: 403,
+        error: 'Please update your password to continue.',
+        code: 'PASSWORD_CHANGE_REQUIRED',
       })
     }
 

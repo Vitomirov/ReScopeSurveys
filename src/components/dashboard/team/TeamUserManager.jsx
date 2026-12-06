@@ -7,13 +7,24 @@ import { addUser, updateUser, deleteUser } from '@/utils/data/authStore'
 import { roleLabel } from '@/utils/platform/permissions'
 import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import { AUTH_TEAM, AUTH_PROFILE } from '@/constants/auth/authCopy'
+import { validatePassword } from '@shared/passwordPolicy.js'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
 
+/** Guarantees each required character class, then fills to 14. */
 function generatePassword() {
-  const chars = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$'
-  let out = ''
-  for (let i = 0; i < 14; i += 1) out += chars[Math.floor(Math.random() * chars.length)]
-  return out
+  const lower = 'abcdefghijkmnopqrstuvwxyz'
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const digits = '23456789'
+  const special = '!@#$%&*'
+  const all = lower + upper + digits + special
+  const pick = (s) => s[Math.floor(Math.random() * s.length)]
+  const chars = [pick(lower), pick(upper), pick(digits), pick(special)]
+  for (let i = chars.length; i < 14; i += 1) chars.push(pick(all))
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[chars[i], chars[j]] = [chars[j], chars[i]]
+  }
+  return chars.join('')
 }
 
 const EMPTY_FORM = { email: '', username: '', password: '', name: '', role: 'editor', productGrant: 'builder' }
@@ -106,9 +117,12 @@ export function TeamUserManager({ users, setUsers, session, seatUsage, hideHeade
       setError('Password is required for new users.')
       return
     }
-    if (showsPassword && form.password && form.password.length < 8) {
-      setError('Password must be at least 8 characters.')
-      return
+    if (showsPassword && form.password) {
+      const passwordCheck = validatePassword(form.password)
+      if (!passwordCheck.ok) {
+        setError(passwordCheck.error)
+        return
+      }
     }
 
     if (useApi) {

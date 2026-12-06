@@ -4,6 +4,7 @@
  * provisioning with seat-limit checks and last-admin safeguards.
  */
 import { hashPassword } from '../lib/auth/password.js'
+import { validatePassword } from '../lib/auth/passwordPolicy.js'
 import { requireRole } from '../lib/auth/authz.js'
 import { ROLES, isAdminRole, ROLE_VALUES } from '../lib/auth/roles.js'
 import { assertCanAddUser } from '../lib/billing/planEnforcement.js'
@@ -202,9 +203,8 @@ export async function registerPlatformRoutes(app) {
     if (!email?.trim() || !name?.trim() || !password) {
       return reply.code(400).send({ error: 'Email, name, and password are required.' })
     }
-    if (password.length < 8) {
-      return reply.code(400).send({ error: 'Password must be at least 8 characters.' })
-    }
+    const passwordCheck = validatePassword(password)
+    if (!passwordCheck.ok) return reply.code(400).send({ error: passwordCheck.error })
     if (!ROLE_VALUES.has(role) || role === ROLES.PLATFORM_OWNER) {
       return reply.code(400).send({ error: 'Invalid role.' })
     }
@@ -234,6 +234,8 @@ export async function registerPlatformRoutes(app) {
         role,
         canUseBuilder:  access.canUseBuilder,
         canUsePanel:    access.canUsePanel,
+        // Admin-set temporary password — member chooses their own on next sign-in.
+        mustChangePassword: true,
       },
     })
     return {
@@ -301,10 +303,10 @@ export async function registerPlatformRoutes(app) {
     }
 
     if (password) {
-      if (password.length < 8) {
-        return reply.code(400).send({ error: 'Password must be at least 8 characters.' })
-      }
+      const passwordCheck = validatePassword(password)
+      if (!passwordCheck.ok) return reply.code(400).send({ error: passwordCheck.error })
       data.passwordHash = await hashPassword(password)
+      data.mustChangePassword = true
       data.tokenVersion = { increment: 1 }
     }
 

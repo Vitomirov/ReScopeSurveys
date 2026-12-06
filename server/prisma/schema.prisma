@@ -49,6 +49,8 @@ model User {
   emailVerifiedAt DateTime? @map("user_email_verified_at")
   totpSecret     String?  @map("user_totp_secret")
   totpEnabled    Boolean  @default(false) @map("user_totp_enabled")
+  // Set true for existing accounts when password rules tighten; cleared on compliant change.
+  mustChangePassword Boolean @default(false) @map("user_must_change_password")
   createdAt      DateTime @default(now()) @map("user_created_at")
   updatedAt      DateTime @updatedAt @map("user_updated_at")
 

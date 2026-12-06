@@ -6,10 +6,12 @@ import { AUTH_ACCOUNT, AUTH_COPY, AUTH_ERRORS, AUTH_VALIDATION } from '@/constan
 import { useApi } from '@/config/api'
 import { SignupPlanPanelAside, SignupPlanPanelCompact } from '@/components/auth/layout/SignupPlanPanel.jsx'
 import { LoginWelcomePanelAside, LoginWelcomePanelCompact } from '@/components/auth/layout/LoginWelcomePanel.jsx'
+import { FieldHint } from '@/components/auth/shared/AuthFormParts.jsx'
 import { AuthSplitLayout } from '@/components/auth/layout/AuthSplitLayout.jsx'
 import { PricingCompareLink } from '@/website/components/Pricing.jsx'
 import { nav } from '@/utils/routing/appRoute'
 import { normalizeSignupPlanId } from '@shared/planCatalog.js'
+import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
 
 export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlanId = 'free_trial' }) {
   const [mode, setMode] = useState(initialMode)
@@ -57,7 +59,8 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
       if (!organizationWebsite.trim()) { setError(AUTH_VALIDATION.websiteRequired); return }
       if (!name.trim())            { setError(AUTH_VALIDATION.nameRequired); return }
       if (!email.trim() || !password) { setError(AUTH_VALIDATION.credentialsRequired); return }
-      if (password.length < 8)     { setError(AUTH_VALIDATION.passwordMinLength); return }
+      const passwordCheck = validatePassword(password)
+      if (!passwordCheck.ok)       { setError(passwordCheck.error); return }
       if (password !== confirm)    { setError(AUTH_VALIDATION.passwordsMismatch); return }
 
       setLoading(true)
@@ -214,7 +217,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
             value={password}
             onChange={e => setPassword(e.target.value)}
             autoComplete={isSignup ? 'new-password' : 'current-password'}
-            placeholder={isSignup ? 'At least 8 characters' : '••••••••'}
+            placeholder={isSignup ? '' : '••••••••'}
             className="input-base pr-10"
           />
           <button
@@ -226,6 +229,7 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
             {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
+        {isSignup && <FieldHint>{PASSWORD_HINT}</FieldHint>}
       </div>
 
       {!isSignup && totpRequired && (
@@ -251,9 +255,9 @@ export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlan
             value={confirm}
             onChange={e => setConfirm(e.target.value)}
             autoComplete="new-password"
-            placeholder="Re-enter password"
             className="input-base"
           />
+          <FieldHint>{PASSWORD_HINT}</FieldHint>
         </div>
       )}
 

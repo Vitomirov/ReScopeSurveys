@@ -1,15 +1,9 @@
 /**
- * Password acceptance rule shared by signup, invite acceptance, reset, and profile.
+ * Server entry for password rules — implementation lives in shared/.
  */
-export const MIN_PASSWORD_LENGTH = 8
-export const MAX_PASSWORD_LENGTH = 128
-
-export function validatePassword(password) {
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
-    return { ok: false, error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` }
-  }
-  if (password.length > MAX_PASSWORD_LENGTH) {
-    return { ok: false, error: `Password must be at most ${MAX_PASSWORD_LENGTH} characters.` }
-  }
-  return { ok: true }
-}
+export {
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  PASSWORD_HINT,
+  validatePassword,
+} from '../../../../shared/passwordPolicy.js'

@@ -32,6 +32,16 @@ function isPending(row) {
   return row && !row.usedAt && row.expiresAt > new Date()
 }
 
+/**
+ * One-time tokens are base64url. Plain-text email auto-linkers often append the
+ * next line ("This link expires…"); keep only the token alphabet from the start.
+ */
+function normalizeRawAuthToken(rawToken) {
+  if (typeof rawToken !== 'string') return null
+  const match = rawToken.trim().match(/^[A-Za-z0-9_-]+/)
+  return match ? match[0] : null
+}
+
 /** Void pending tokens of one type for an email (e.g. before re-sending). */
 export async function voidPendingTokens(prisma, type, email) {
   await prisma.authToken.updateMany({
@@ -67,8 +77,9 @@ export async function issueAuthToken(prisma, {
 
 /** Look up a token without consuming it (e.g. invite preview). */
 export async function peekAuthToken(prisma, type, rawToken) {
-  if (!rawToken || typeof rawToken !== 'string') throw new AuthTokenError()
-  const row = await prisma.authToken.findUnique({ where: { tokenHash: hashToken(rawToken) } })
+  const normalized = normalizeRawAuthToken(rawToken)
+  if (!normalized) throw new AuthTokenError()
+  const row = await prisma.authToken.findUnique({ where: { tokenHash: hashToken(normalized) } })
   if (!row || row.type !== type || !isPending(row)) throw new AuthTokenError()
   return row
 }

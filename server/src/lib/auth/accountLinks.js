@@ -16,6 +16,8 @@ import { ROLES } from './roles.js'
 import {
   authLink,
   accessRequestEmail,
+  billingRequestEmail,
+  trialExpiredEmail,
   inviteEmail,
   resetPasswordEmail,
   verifyEmail,
@@ -112,6 +114,20 @@ export async function sendInviteEmail(app, {
   return { row, acceptUrl }
 }
 
+async function notifyPlatformOwners(app, payload) {
+  const owners = await app.prisma.user.findMany({
+    where: { role: ROLES.PLATFORM_OWNER },
+    select: { email: true },
+  })
+  if (!owners.length) return { sent: 0 }
+
+  await Promise.all(owners.map((owner) => app.mailer.send({
+    to: owner.email,
+    ...payload,
+  })))
+  return { sent: owners.length }
+}
+
 /**
  * Email every platform owner about a pending signup access request.
  * Includes the same fields the requester submitted (never the password).
@@ -124,14 +140,8 @@ export async function notifyPlatformOwnersOfAccessRequest(app, {
   intendedPlanId = null,
   requestedAt = null,
 }) {
-  const owners = await app.prisma.user.findMany({
-    where: { role: ROLES.PLATFORM_OWNER },
-    select: { email: true },
-  })
-  if (!owners.length) return { sent: 0 }
-
   const plan = intendedPlanId ? catalogPlan(intendedPlanId) : null
-  const payload = accessRequestEmail({
+  return notifyPlatformOwners(app, accessRequestEmail({
     appUrl: app.config.appUrl,
     organizationName,
     requesterName,
@@ -139,11 +149,53 @@ export async function notifyPlatformOwnersOfAccessRequest(app, {
     organizationWebsite,
     intendedPlanName: plan?.name || null,
     requestedAt,
-  })
+  }))
+}
 
-  await Promise.all(owners.map((owner) => app.mailer.send({
-    to: owner.email,
-    ...payload,
-  })))
-  return { sent: owners.length }
+/**
+ * Email every platform owner about a plan change or cancel request.
+ * Billing remains offline — owners update the org subscription after follow-up.
+ */
+export async function notifyPlatformOwnersOfBillingRequest(app, {
+  organizationName,
+  requesterName,
+  requesterEmail,
+  currentPlanName = null,
+  requestType,
+  targetPlanId = null,
+  note = null,
+  requestedAt = null,
+}) {
+  const targetPlan = targetPlanId ? catalogPlan(targetPlanId) : null
+  return notifyPlatformOwners(app, billingRequestEmail({
+    appUrl: app.config.appUrl,
+    organizationName,
+    requesterName,
+    requesterEmail,
+    currentPlanName,
+    requestType,
+    targetPlanName: targetPlan?.name || null,
+    note,
+    requestedAt,
+  }))
+}
+
+/** Email every platform owner when an org's free trial has ended. */
+export async function notifyPlatformOwnersOfTrialExpired(app, {
+  organizationName,
+  contactName = null,
+  contactEmail = null,
+  planName = null,
+  periodEnd = null,
+  notifiedAt = null,
+}) {
+  return notifyPlatformOwners(app, trialExpiredEmail({
+    appUrl: app.config.appUrl,
+    organizationName,
+    contactName,
+    contactEmail,
+    planName,
+    periodEnd,
+    notifiedAt,
+  }))
 }

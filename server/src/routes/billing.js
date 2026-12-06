@@ -37,6 +37,23 @@ import {
   markOrgBillingSeen,
 } from '../lib/billing/billingNotifications.js'
 import { buildPlanChangeOptions, applyPlanChange } from '../lib/billing/changePlan.js'
+import {
+  buildBillingRequest,
+  clearBillingRequest,
+  saveBillingRequest,
+  serializeBillingRequest,
+  withBillingRequest,
+} from '../lib/billing/billingRequests.js'
+import {
+  notifyTrialExpiredIfNeeded,
+  readTrialExpiredNotifiedAt,
+  withTrialExpiredNotifiedAt,
+} from '../lib/billing/trialExpiryNotice.js'
+import { isTrialExpired } from '../../../shared/subscriptionEnding.js'
+import {
+  notifyPlatformOwnersOfBillingRequest,
+  sendVerificationEmail,
+} from '../lib/auth/accountLinks.js'
 import { deleteOrganization } from '../lib/platform/deleteOrganization.js'
 import { appendAudit } from '../lib/audit.js'
 import { loadConfig } from '../config.js'
@@ -91,7 +108,7 @@ export async function registerBillingRoutes(app) {
       ensureOrgBilling(app.prisma, orgId),
       app.prisma.organization.findUnique({
         where: { id: orgId },
-        select: { settings: true },
+        select: { id: true, name: true, settings: true },
       }),
       app.prisma.invoice.findMany({
         where: { organizationId: orgId },
@@ -102,18 +119,92 @@ export async function registerBillingRoutes(app) {
       app.prisma.user.count({ where: { organizationId: orgId } }),
     ])
 
+    let settings = org?.settings
+    if (org) {
+      const expiry = await notifyTrialExpiredIfNeeded(app, {
+        organizationId: orgId,
+        organizationName: org.name,
+        settings,
+        subscription,
+        contactName: request.auth.user?.name || null,
+        contactEmail: request.auth.user?.email || null,
+      })
+      settings = expiry.settings
+    }
+
     return {
       subscription: serializeSubscription(subscription),
-      surveyDomain: readEffectiveSurveyDomain(org?.settings, subscription.planId),
-      brandKit: readBrandKit(org?.settings),
-      embedAllowedOrigins: readEmbedAllowedOrigins(org?.settings),
+      surveyDomain: readEffectiveSurveyDomain(settings, subscription.planId),
+      brandKit: readBrandKit(settings),
+      embedAllowedOrigins: readEmbedAllowedOrigins(settings),
       planFeatures: planFeatureSummary(subscription.planId),
+      billingRequest: serializeBillingRequest(settings),
       usage: {
         surveys: surveyCount,
         users: userCount,
       },
       invoices:     invoices.map(serializeInvoice),
     }
+  })
+
+  app.post('/api/billing/requests', { preHandler: adminOnly }, async (request, reply) => {
+    const { type, targetPlanId, note } = request.body ?? {}
+    const orgId = request.organizationId
+    const [subscription, org] = await Promise.all([
+      ensureOrgBilling(app.prisma, orgId),
+      app.prisma.organization.findUnique({
+        where: { id: orgId },
+        select: { id: true, name: true, settings: true },
+      }),
+    ])
+    if (!org) return reply.code(404).send({ error: 'Organization not found' })
+
+    const built = buildBillingRequest({
+      type,
+      targetPlanId,
+      note,
+      user: request.auth.user,
+      currentPlanId: subscription.planId,
+    })
+    if (!built.ok) {
+      return reply.code(400).send({ error: built.error, code: built.code })
+    }
+
+    const saved = await saveBillingRequest(app.prisma, orgId, built.request, org.settings)
+    if (!saved.ok) {
+      return reply.code(404).send({ error: saved.error, code: saved.code })
+    }
+    app.cache.invalidateOrg(orgId)
+
+    const currentPlan = planById(subscription.planId)
+    await notifyPlatformOwnersOfBillingRequest(app, {
+      organizationName: org.name,
+      requesterName: request.auth.user?.name || request.auth.user?.email,
+      requesterEmail: request.auth.user?.email,
+      currentPlanName: currentPlan?.name || subscription.planId,
+      requestType: built.request.type,
+      targetPlanId: built.request.targetPlanId,
+      note: built.request.note,
+      requestedAt: built.request.requestedAt,
+    })
+
+    return { billingRequest: saved.billingRequest }
+  })
+
+  app.delete('/api/billing/requests', { preHandler: adminOnly }, async (request, reply) => {
+    const orgId = request.organizationId
+    const org = await app.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { settings: true },
+    })
+    if (!org) return reply.code(404).send({ error: 'Organization not found' })
+    if (!serializeBillingRequest(org.settings)) {
+      return reply.code(404).send({ error: 'No pending request.', code: 'NO_REQUEST' })
+    }
+
+    await clearBillingRequest(app.prisma, orgId, org.settings)
+    app.cache.invalidateOrg(orgId)
+    return { ok: true, billingRequest: null }
   })
 
   app.get('/api/billing/brand', { preHandler: adminOnly }, async (request) => {
@@ -327,6 +418,8 @@ export async function registerVendorRoutes(app) {
           surveyCount:  org._count.surveys,
           accessStatus,
           accessRequest: accessRequestFromSettings(org, org.users[0] || null),
+          billingRequest: serializeBillingRequest(org.settings),
+          trialExpired: isTrialExpired(org.subscription),
           subscription: org.subscription
             ? serializeSubscription(org.subscription)
             : null,
@@ -355,6 +448,20 @@ export async function registerVendorRoutes(app) {
       subscription = await ensureOrgBilling(app.prisma, org.id)
     }
 
+    let settings = org.settings
+    if (subscription) {
+      const access = accessRequestFromSettings(org, primaryAdmin)
+      const expiry = await notifyTrialExpiredIfNeeded(app, {
+        organizationId: org.id,
+        organizationName: org.name,
+        settings,
+        subscription,
+        contactName: access?.name || primaryAdmin?.name || null,
+        contactEmail: access?.email || primaryAdmin?.email || null,
+      })
+      settings = expiry.settings
+    }
+
     return {
       organization: {
         id:           org.id,
@@ -363,10 +470,12 @@ export async function registerVendorRoutes(app) {
         userCount:    org._count.users,
         surveyCount:  org._count.surveys,
         responseCount: org._count.responses,
-        surveyDomain: readSurveyDomain(org.settings),
+        surveyDomain: readSurveyDomain(settings),
         accessStatus,
         // Always include signup/contact snapshot so approved orgs keep website + email.
-        accessRequest: accessRequestFromSettings(org, primaryAdmin),
+        accessRequest: accessRequestFromSettings({ ...org, settings }, primaryAdmin),
+        billingRequest: serializeBillingRequest(settings),
+        trialExpired: isTrialExpired(subscription),
       },
       users: org.users.map(serializeVendorUser),
       panelAvailable: Boolean(subscription && isEnterprisePlan(subscription.planId)),
@@ -419,6 +528,7 @@ export async function registerVendorRoutes(app) {
     })
     if (!org) return reply.code(404).send({ error: 'Organization not found' })
 
+    const wasPending = !isOrgAccessApproved(org.settings)
     const settings = withAccessStatus(org.settings, 'approved')
     const updated = await app.prisma.organization.update({
       where: { id: org.id },
@@ -434,6 +544,19 @@ export async function registerVendorRoutes(app) {
       targetEntity: 'Organization',
       targetId: org.id,
     })
+
+    // Confirmation mail starts after approval — signup only alerts platform owners.
+    if (wasPending) {
+      const unverified = await app.prisma.user.findMany({
+        where: { organizationId: org.id, emailVerifiedAt: null },
+        select: { id: true, email: true, name: true, username: true, organizationId: true },
+      })
+      await Promise.all(unverified.map((user) =>
+        sendVerificationEmail(app, user).catch((err) =>
+          request.log.error(err, 'verification email failed after org approve'),
+        ),
+      ))
+    }
 
     // Client already has the team list; only refresh access + billing after approve.
     return {
@@ -484,20 +607,40 @@ export async function registerVendorRoutes(app) {
     })
     app.cache.invalidateOrg(org.id)
 
+    let nextSettings = org.settings
     let organizationSurveyDomain = readSurveyDomain(org.settings)
+    let settingsDirty = false
+
     if (surveyDomain !== undefined) {
-      const settings = patchOrgSettings(org.settings, { surveyDomain })
+      nextSettings = patchOrgSettings(nextSettings, { surveyDomain })
+      organizationSurveyDomain = readSurveyDomain(nextSettings)
+      settingsDirty = true
+    }
+
+    // Fulfilling a vendor subscription edit clears any pending plan/cancel request.
+    if (serializeBillingRequest(nextSettings)) {
+      nextSettings = withBillingRequest(nextSettings, null)
+      settingsDirty = true
+    }
+
+    if (readTrialExpiredNotifiedAt(nextSettings) && !isTrialExpired(updated)) {
+      nextSettings = withTrialExpiredNotifiedAt(nextSettings, null)
+      settingsDirty = true
+    }
+
+    if (settingsDirty) {
       await app.prisma.organization.update({
         where: { id: org.id },
-        data: { settings },
+        data: { settings: nextSettings },
       })
       app.cache.invalidateOrg(org.id)
-      organizationSurveyDomain = readSurveyDomain(settings)
     }
 
     return {
       subscription: serializeSubscription(updated),
       surveyDomain: organizationSurveyDomain,
+      billingRequest: serializeBillingRequest(nextSettings),
+      trialExpired: isTrialExpired(updated),
     }
   })
 

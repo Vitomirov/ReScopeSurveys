@@ -13,7 +13,14 @@ const adminOnly = requireRole(ROLES.ADMIN)
 export async function registerIntegrationKeyRoutes(app) {
   app.get('/api/platform/integration-keys', { preHandler: adminOnly }, async (request) => {
     const gate = await assertSurveyImportAllowed(app.prisma, request.organizationId)
-    if (!gate.ok) return { keys: [], allowed: false }
+    if (!gate.ok) {
+      return {
+        keys: [],
+        allowed: false,
+        error: gate.error || 'Integration keys are not available.',
+        code: gate.code || 'IMPORT_NOT_INCLUDED',
+      }
+    }
 
     const keys = await app.prisma.organizationIntegrationKey.findMany({
       where: { organizationId: request.organizationId, revokedAt: null },

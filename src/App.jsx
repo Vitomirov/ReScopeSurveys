@@ -24,11 +24,27 @@ import { isPlatformOwner } from '@/utils/platform/permissions'
 
 const LoginPage        = lazy(() => import('@/components/auth/pages/LoginPage.jsx'))
 const AccountLinkPage  = lazy(() => import('@/components/auth/pages/AccountLinkPage.jsx'))
+const MustChangePasswordPage = lazy(() => import('@/components/auth/pages/MustChangePasswordPage.jsx'))
 const MarketingPage    = lazy(() => import('@/website/MarketingPage.jsx'))
 const Dashboard        = lazy(() => import('@/components/dashboard/shell/Dashboard.jsx'))
 const PlatformConsole  = lazy(() => import('@/components/dashboard/shell/PlatformConsole.jsx'))
 const SurveyBuilder    = lazy(() => import('@/components/builder/shell/SurveyBuilder.jsx'))
 const SurveyPreview    = lazy(() => import('@/components/taker/SurveyPreview.jsx'))
+const SubscriptionEndingNotice = lazy(() =>
+  import('@/components/dashboard/shell/SubscriptionEndingNotice.jsx'),
+)
+
+/** Logged-in org chrome — trial/subscription ending notice over every app screen. */
+function OrgAppShell({ session, children }) {
+  return (
+    <>
+      {children}
+      <Suspense fallback={null}>
+        <SubscriptionEndingNotice session={session} />
+      </Suspense>
+    </>
+  )
+}
 
 /** Load the survey named by the route — public payload for the taker link. */
 async function fetchEntry(view, id, { byPath = false, clientDomain = null, isEmbed = false } = {}) {
@@ -299,19 +315,33 @@ export default function App() {
     )
   }
 
-  if (session?.canUseBuilder === false && !ownerSession) {
+  if (useApi && session.mustChangePassword) {
     return (
-      <Page title="Panel access" label="Loading account…" onReset={back}>
-        <Dashboard
+      <Page title="Password update" label="Loading…">
+        <MustChangePasswordPage
           session={session}
           onSessionUpdate={setSession}
-          onLogout={() => { logout(); setSession(null); navMarketingHome() }}
-          onNewSurvey={() => {}}
-          onOpenSurvey={() => {}}
-          onPreviewSurvey={() => {}}
-          panelOnly
+          onLogout={() => setSession(null)}
         />
       </Page>
+    )
+  }
+
+  if (session?.canUseBuilder === false && !ownerSession) {
+    return (
+      <OrgAppShell session={session}>
+        <Page title="Panel access" label="Loading account…" onReset={back}>
+          <Dashboard
+            session={session}
+            onSessionUpdate={setSession}
+            onLogout={() => { logout(); setSession(null); navMarketingHome() }}
+            onNewSurvey={() => {}}
+            onOpenSurvey={() => {}}
+            onPreviewSurvey={() => {}}
+            panelOnly
+          />
+        </Page>
+      </OrgAppShell>
     )
   }
 
@@ -330,20 +360,22 @@ export default function App() {
   if (view === 'home') {
     if (splitHosts && !onMarketingHost) {
       return (
-        <Page title="Dashboard error" label="Loading dashboard…" onReset={back}>
-          <Dashboard
-            session={session}
-            onSessionUpdate={setSession}
-            onLogout={() => { logout(); setSession(null); navMarketingHome() }}
-            onNewSurvey={() => {
-              const surveyId = newSurveyId()
-              markNewSurveyDraft(surveyId)
-              nav('builder', surveyId)
-            }}
-            onOpenSurvey={(surveyId, opts) => nav('builder', surveyId, opts)}
-            onPreviewSurvey={(surveyId) => nav('preview', surveyId)}
-          />
-        </Page>
+        <OrgAppShell session={session}>
+          <Page title="Dashboard error" label="Loading dashboard…" onReset={back}>
+            <Dashboard
+              session={session}
+              onSessionUpdate={setSession}
+              onLogout={() => { logout(); setSession(null); navMarketingHome() }}
+              onNewSurvey={() => {
+                const surveyId = newSurveyId()
+                markNewSurveyDraft(surveyId)
+                nav('builder', surveyId)
+              }}
+              onOpenSurvey={(surveyId, opts) => nav('builder', surveyId, opts)}
+              onPreviewSurvey={(surveyId) => nav('preview', surveyId)}
+            />
+          </Page>
+        </OrgAppShell>
       )
     }
     return (
@@ -354,45 +386,75 @@ export default function App() {
   }
 
   if (view === 'builder') {
-    if (status === 'loading') return <PageLoader label="Loading builder…" />
-    if (status === 'error')   return <NotFound onBack={back} />
+    if (status === 'loading') {
+      return (
+        <OrgAppShell session={session}>
+          <PageLoader label="Loading builder…" />
+        </OrgAppShell>
+      )
+    }
+    if (status === 'error') {
+      return (
+        <OrgAppShell session={session}>
+          <NotFound onBack={back} />
+        </OrgAppShell>
+      )
+    }
     return (
-      <Page title="Builder error" label="Loading builder…" onReset={back}>
-        <SurveyBuilder
-          key={id}
-          initialState={builderState(id, entry)}
-          initialRevision={entry?.revision ?? null}
-          onBackToDashboard={back}
-          openExport={openExport}
-        />
-      </Page>
+      <OrgAppShell session={session}>
+        <Page title="Builder error" label="Loading builder…" onReset={back}>
+          <SurveyBuilder
+            key={id}
+            initialState={builderState(id, entry)}
+            initialRevision={entry?.revision ?? null}
+            onBackToDashboard={back}
+            openExport={openExport}
+          />
+        </Page>
+      </OrgAppShell>
     )
   }
 
   if (view === 'preview') {
-    if (status === 'loading') return <PageLoader label="Loading preview…" />
-    if (status !== 'ready')   return <NotFound onBack={back} />
+    if (status === 'loading') {
+      return (
+        <OrgAppShell session={session}>
+          <PageLoader label="Loading preview…" />
+        </OrgAppShell>
+      )
+    }
+    if (status !== 'ready') {
+      return (
+        <OrgAppShell session={session}>
+          <NotFound onBack={back} />
+        </OrgAppShell>
+      )
+    }
     return (
-      <Page title="Preview error" label="Loading preview…" onReset={back}>
-        <PreviewPage entry={entry} onClose={back} />
-      </Page>
+      <OrgAppShell session={session}>
+        <Page title="Preview error" label="Loading preview…" onReset={back}>
+          <PreviewPage entry={entry} onClose={back} />
+        </Page>
+      </OrgAppShell>
     )
   }
 
   return (
-    <Page title="Dashboard error" label="Loading dashboard…" onReset={back}>
-      <Dashboard
-        session={session}
-        onSessionUpdate={setSession}
-        onLogout={() => { logout(); setSession(null); navMarketingHome() }}
-        onNewSurvey={() => {
-          const surveyId = newSurveyId()
-          markNewSurveyDraft(surveyId)
-          nav('builder', surveyId)
-        }}
-        onOpenSurvey={(surveyId, opts) => nav('builder', surveyId, opts)}
-        onPreviewSurvey={(surveyId) => nav('preview', surveyId)}
-      />
-    </Page>
+    <OrgAppShell session={session}>
+      <Page title="Dashboard error" label="Loading dashboard…" onReset={back}>
+        <Dashboard
+          session={session}
+          onSessionUpdate={setSession}
+          onLogout={() => { logout(); setSession(null); navMarketingHome() }}
+          onNewSurvey={() => {
+            const surveyId = newSurveyId()
+            markNewSurveyDraft(surveyId)
+            nav('builder', surveyId)
+          }}
+          onOpenSurvey={(surveyId, opts) => nav('builder', surveyId, opts)}
+          onPreviewSurvey={(surveyId) => nav('preview', surveyId)}
+        />
+      </Page>
+    </OrgAppShell>
   )
 }

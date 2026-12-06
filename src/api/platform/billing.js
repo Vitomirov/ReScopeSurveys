@@ -23,10 +23,16 @@ export async function fetchBillingPlans() {
   return apiFetch('/api/billing/plans')
 }
 
-export async function changeSubscriptionPlan(planId) {
-  return apiFetch('/api/billing/subscription', {
-    method: 'PATCH',
-    body: { planId },
+export async function createBillingRequest(body) {
+  return apiFetch('/api/billing/requests', {
+    method: 'POST',
+    body,
+  })
+}
+
+export async function withdrawBillingRequest() {
+  return apiFetch('/api/billing/requests', {
+    method: 'DELETE',
   })
 }
 

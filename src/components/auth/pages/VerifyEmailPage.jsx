@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react'
 import { resendVerificationEmail, verifyEmail } from '@/api/auth/account'
 
-/** One verify request per token — survives StrictMode unmount/remount in dev. */
+/** One in-flight/success verify per token — survives StrictMode remount in dev.
+ * Failures are not cached so a corrected link or retry can run again. */
 const verifyByToken = new Map()
 function exchangeVerificationToken(token) {
   let pending = verifyByToken.get(token)
   if (!pending) {
-    pending = verifyEmail(token).finally(() => {
-      setTimeout(() => verifyByToken.delete(token), 60_000)
-    })
+    pending = verifyEmail(token).then(
+      (result) => {
+        setTimeout(() => verifyByToken.delete(token), 60_000)
+        return result
+      },
+      (err) => {
+        verifyByToken.delete(token)
+        throw err
+      },
+    )
     verifyByToken.set(token, pending)
   }
   return pending
@@ -87,5 +95,3 @@ export function VerifyEmailPage({ token, session, onSessionUpdate, onGoHome }) {
     </AccountPageShell>
   )
 }
-
-export default VerifyEmailPage

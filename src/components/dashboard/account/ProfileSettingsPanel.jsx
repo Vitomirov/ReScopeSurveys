@@ -4,6 +4,8 @@ import { useApi } from '@/config/api'
 import { updateProfile as updateProfileApi } from '@/api/auth/profile'
 import { updateProfileLocal } from '@/utils/data/authStore'
 import { AUTH_PROFILE, AUTH_VALIDATION } from '@/constants/auth/authCopy'
+import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
+import { FieldHint } from '@/components/auth/shared/AuthFormParts.jsx'
 import { useToast } from '@/components/ui'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
 import { TotpSettings } from '@/components/dashboard/account/TotpSettings.jsx'
@@ -121,8 +123,9 @@ export function ProfileSettingsPanel({ session, profile, onSessionUpdate, onProf
         setError('Enter your current password to set a new one.')
         return
       }
-      if (form.newPassword.length < 8) {
-        setError(AUTH_VALIDATION.passwordMinLength)
+      const passwordCheck = validatePassword(form.newPassword)
+      if (!passwordCheck.ok) {
+        setError(passwordCheck.error)
         return
       }
       if (form.newPassword !== form.confirmPassword) {
@@ -269,6 +272,7 @@ export function ProfileSettingsPanel({ session, profile, onSessionUpdate, onProf
               autoComplete="new-password"
               className="input-base py-1.5 text-sm w-full"
             />
+            <FieldHint>{PASSWORD_HINT}</FieldHint>
           </div>
           <div>
             <label className="text-xs text-ink-500 mb-1 block">{AUTH_PROFILE.confirmPassword}</label>
@@ -279,6 +283,7 @@ export function ProfileSettingsPanel({ session, profile, onSessionUpdate, onProf
               autoComplete="new-password"
               className="input-base py-1.5 text-sm w-full"
             />
+            <FieldHint>{PASSWORD_HINT}</FieldHint>
           </div>
         </div>
       </div>

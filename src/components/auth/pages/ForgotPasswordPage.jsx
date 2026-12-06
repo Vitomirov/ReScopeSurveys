@@ -48,5 +48,3 @@ export function ForgotPasswordPage({ onGoHome }) {
     </AccountPageShell>
   )
 }
-
-export default ForgotPasswordPage

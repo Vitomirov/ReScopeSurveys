@@ -28,10 +28,7 @@ import {
   assertUsernameAvailableInOrg,
   deriveUsernameForOrg,
 } from '../lib/auth/userIdentity.js'
-import {
-  notifyPlatformOwnersOfAccessRequest,
-  sendVerificationEmail,
-} from '../lib/auth/accountLinks.js'
+import { notifyPlatformOwnersOfAccessRequest } from '../lib/auth/accountLinks.js'
 import { catalogPlan } from '../../../shared/planCatalog.js'
 import { loadProductSession } from '../lib/auth/productAccess.js'
 import { appendAudit } from '../lib/audit.js'
@@ -133,10 +130,8 @@ export async function registerAuthRoutes(app) {
       return { org, user }
     })
 
-    // Email delivery must never block or fail account creation.
-    if (!user.emailVerifiedAt) {
-      sendVerificationEmail(app, user).catch(err => request.log.error(err, 'verification email failed'))
-    }
+    // Platform owners are notified immediately. Email confirmation for the
+    // signup admin waits until access is approved (see vendor approve route).
     notifyPlatformOwnersOfAccessRequest(app, {
       organizationName: org.name,
       requesterName: user.name,
@@ -269,7 +264,15 @@ export async function registerAuthRoutes(app) {
     const { user, organizationId, role, userId } = request.auth
     const extra = await app.prisma.user.findUnique({
       where: { id: userId },
-      select: { avatarUrl: true, emailVerifiedAt: true, canUseBuilder: true, canUsePanel: true, role: true, organizationId: true },
+      select: {
+        avatarUrl: true,
+        emailVerifiedAt: true,
+        mustChangePassword: true,
+        canUseBuilder: true,
+        canUsePanel: true,
+        role: true,
+        organizationId: true,
+      },
     })
     const product = await loadProductSession(app.prisma, {
       role: extra?.role ?? role,
@@ -287,6 +290,7 @@ export async function registerAuthRoutes(app) {
       email:            user.email,
       role,
       emailVerified:    Boolean(extra?.emailVerifiedAt),
+      mustChangePassword: Boolean(extra?.mustChangePassword),
       canUseBuilder:    product.canUseBuilder,
       canUsePanel:      product.canUsePanel,
       panelEnabled:     product.panelEnabled,
@@ -342,6 +346,7 @@ export async function registerAuthRoutes(app) {
         return reply.code(401).send({ error: 'Current password is incorrect.' })
       }
       data.passwordHash = await hashPassword(newPassword)
+      data.mustChangePassword = false
       data.tokenVersion = { increment: 1 }
     }
 

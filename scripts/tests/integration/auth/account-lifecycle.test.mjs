@@ -19,7 +19,7 @@ const BASE = `http://127.0.0.1:${PORT}`
 const unique = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
 const adminEmail = `lc_adm_${unique}@test.com`
 const inviteeEmail = `lc_inv_${unique}@test.com`
-const password = 'testpass123'
+const password = 'Testpass123!'
 const api = makeApi(BASE, { injectTokenFromCookie: false })
 
 /** Newest token emailed to `to` for a given link view (accept-invite | verify-email | reset-password). */
@@ -52,8 +52,12 @@ before(async () => {
   assert.equal(signup.data.pending, true)
   assert.ok(signup.data.organizationId)
 
+  // Confirmation mail must wait for platform approval — none at signup.
+  assert.equal(await latestToken(adminEmail, 'verify-email'), null)
+
   // Vendor approves access, then upgrades seats for invites.
   await approveOrgAccess(makeApi(BASE, { injectTokenFromCookie: false }), signup.data.organizationId)
+  assert.ok(await latestToken(adminEmail, 'verify-email'), 'approval should email a verification link')
 
   admin = createCookieClient(BASE)
   const login = await admin.request('/api/auth/login', {
@@ -79,7 +83,7 @@ before(async () => {
 
 // ─── Email verification ───────────────────────────────────────────────────────
 
-test('signup emails a verification link; inviting is blocked until verified', async () => {
+test('approval emails a verification link; inviting is blocked until verified', async () => {
   const blocked = await admin.request('/api/platform/invites', {
     method: 'POST',
     body: { email: inviteeEmail, role: 'editor' },
@@ -217,7 +221,7 @@ test('reset link sets a new password, signs in here, and signs out other session
   const token = await latestToken(inviteeEmail, 'reset-password')
   assert.ok(token, 'reset email should contain a token')
 
-  const newPassword = 'newpass456'
+  const newPassword = 'Newpass456!'
   const device = createCookieClient(BASE)
   const reset = await device.request('/api/auth/password/reset', { method: 'POST', body: { token, password: newPassword } })
   assert.equal(reset.status, 200, JSON.stringify(reset.data))
