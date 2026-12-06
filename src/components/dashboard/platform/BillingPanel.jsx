@@ -5,17 +5,12 @@ import { AUTH_BILLING, AUTH_ERRORS } from '@/constants/auth/authCopy'
 import {
   fetchBillingOverview,
   fetchBillingPlans,
-  changeSubscriptionPlan,
   createBillingRequest,
   withdrawBillingRequest,
 } from '@/api/platform/billing'
 import { InlineLoader, Modal, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
-import {
-  BillingPlanPicker,
-  BillingRequestConfirmDialog,
-  DowngradeConfirmDialog,
-} from './BillingPlanPicker'
+import { BillingPlanPicker, BillingRequestConfirmDialog } from './BillingPlanPicker'
 
 export function BillingPanel({ onClose, embedded = false, initialOverview = null, onOverviewChange }) {
   const { toast } = useToast()
@@ -23,7 +18,6 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
   const [changing, setChanging] = useState(false)
   const [overview, setOverview] = useState(initialOverview)
   const [planOptions, setPlanOptions] = useState(null)
-  const [pendingDowngrade, setPendingDowngrade] = useState(null)
   const [requestDialog, setRequestDialog] = useState(null) // { type, option? }
 
   useEffect(() => {
@@ -66,30 +60,6 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
     })
   }
 
-  const applyPlanChange = async (option) => {
-    setChanging(true)
-    try {
-      const data = await changeSubscriptionPlan(option.planId)
-      patchOverview({
-        subscription: data.subscription,
-        planFeatures: data.planFeatures,
-        usage: data.usage,
-        invoices: data.invoices ?? overview?.invoices,
-      })
-      const plansData = await fetchBillingPlans()
-      setPlanOptions(plansData)
-      setPendingDowngrade(null)
-      toast({
-        message: AUTH_BILLING.planChangeSuccess,
-        type: 'success',
-      })
-    } catch (err) {
-      toast({ message: err.message || AUTH_BILLING.planChangeBlocked, type: 'error' })
-    } finally {
-      setChanging(false)
-    }
-  }
-
   const submitBillingRequest = async (note) => {
     if (!requestDialog) return
     setChanging(true)
@@ -119,18 +89,6 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
     } finally {
       setChanging(false)
     }
-  }
-
-  const handleSelectPlan = (option) => {
-    if (option.action === 'request') {
-      setRequestDialog({ type: 'change_plan', option })
-      return
-    }
-    if (option.direction === 'downgrade') {
-      setPendingDowngrade(option)
-      return
-    }
-    applyPlanChange(option)
   }
 
   const sub = overview?.subscription
@@ -212,7 +170,7 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
         plans={planOptions?.plans}
         currency={sub?.currency}
         changing={changing}
-        onSelectPlan={handleSelectPlan}
+        onSelectPlan={(option) => setRequestDialog({ type: 'change_plan', option })}
       />
 
       {canRequestCancel && (
@@ -291,13 +249,6 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
         changing={changing}
         onCancel={() => setRequestDialog(null)}
         onConfirm={submitBillingRequest}
-      />
-
-      <DowngradeConfirmDialog
-        option={pendingDowngrade}
-        changing={changing}
-        onCancel={() => setPendingDowngrade(null)}
-        onConfirm={() => applyPlanChange(pendingDowngrade)}
       />
     </>
   )

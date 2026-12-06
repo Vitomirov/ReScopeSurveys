@@ -800,16 +800,16 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
     detailCache.current.set(orgId, detail)
   }, [])
 
-  const patchOrgInList = useCallback((orgId, { subscription, accessStatus }) => {
-    setOrgs(prev => prev.map(org => (
-      org.id === orgId
-        ? {
-            ...org,
-            ...(subscription !== undefined ? { subscription } : {}),
-            ...(accessStatus !== undefined ? { accessStatus } : {}),
-          }
-        : org
-    )))
+  const patchOrgInList = useCallback((orgId, patch) => {
+    setOrgs(prev => prev.map(org => {
+      if (org.id !== orgId) return org
+      const next = { ...org }
+      if (patch.subscription !== undefined) next.subscription = patch.subscription
+      if (patch.accessStatus !== undefined) next.accessStatus = patch.accessStatus
+      if (patch.accessRequest !== undefined) next.accessRequest = patch.accessRequest
+      if (patch.billingRequest !== undefined) next.billingRequest = patch.billingRequest
+      return next
+    }))
   }, [])
 
   const handleBack = useCallback(() => {

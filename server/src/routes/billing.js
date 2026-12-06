@@ -148,7 +148,7 @@ export async function registerBillingRoutes(app) {
       return reply.code(400).send({ error: built.error, code: built.code })
     }
 
-    const saved = await saveBillingRequest(app.prisma, orgId, built.request)
+    const saved = await saveBillingRequest(app.prisma, orgId, built.request, org.settings)
     if (!saved.ok) {
       return reply.code(404).send({ error: saved.error, code: saved.code })
     }
@@ -180,7 +180,7 @@ export async function registerBillingRoutes(app) {
       return reply.code(404).send({ error: 'No pending request.', code: 'NO_REQUEST' })
     }
 
-    await clearBillingRequest(app.prisma, orgId)
+    await clearBillingRequest(app.prisma, orgId, org.settings)
     app.cache.invalidateOrg(orgId)
     return { ok: true, billingRequest: null }
   })

@@ -108,14 +108,22 @@ export function buildBillingRequest({
   }
 }
 
-export async function saveBillingRequest(prisma, organizationId, request) {
-  const org = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { settings: true },
-  })
-  if (!org) return { ok: false, error: 'Organization not found.', code: 'NOT_FOUND' }
+/**
+ * Persist a billing request (or null to clear).
+ * Pass `existingSettings` when the caller already loaded the org row.
+ */
+export async function saveBillingRequest(prisma, organizationId, request, existingSettings) {
+  let settingsBase = existingSettings
+  if (settingsBase === undefined) {
+    const org = await prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { settings: true },
+    })
+    if (!org) return { ok: false, error: 'Organization not found.', code: 'NOT_FOUND' }
+    settingsBase = org.settings
+  }
 
-  const settings = withBillingRequest(org.settings, request)
+  const settings = withBillingRequest(settingsBase, request)
   await prisma.organization.update({
     where: { id: organizationId },
     data: { settings },
@@ -123,6 +131,6 @@ export async function saveBillingRequest(prisma, organizationId, request) {
   return { ok: true, billingRequest: serializeBillingRequest(settings), settings }
 }
 
-export async function clearBillingRequest(prisma, organizationId) {
-  return saveBillingRequest(prisma, organizationId, null)
+export async function clearBillingRequest(prisma, organizationId, existingSettings) {
+  return saveBillingRequest(prisma, organizationId, null, existingSettings)
 }

@@ -4,15 +4,11 @@
  * switches, strips downgraded features from org settings, and creates invoices.
  */
 import {
-  canUseBrandKit,
-  canUseCustomDomain,
-  canEmbedOnOwnSites,
   isFreeTrialPlan,
   maxSurveys,
   planFeatureSummary,
 } from '../../../../shared/planFeatures.js'
 import {
-  catalogPlan,
   isPlanDowngrade,
   isPlanUpgrade,
   PLAN_CATALOG_IDS,
@@ -136,12 +132,10 @@ export async function buildPlanChangeOptions(prisma, organizationId) {
   const currentPlanId = subscription.planId
   const usage = await loadOrgUsage(prisma, organizationId)
 
-  // Paid catalog plans are requestable (billing is offline). selfService plans
-  // stay available for instant apply if ever enabled.
+  // Paid catalog plans are requestable (billing is offline).
   const displayIds = [...new Set([
     currentPlanId,
     ...PLAN_CATALOG_IDS.filter((id) => !isFreeTrialPlan(id)),
-    ...selfServiceTargetPlanIds(currentPlanId),
   ])]
 
   const plans = displayIds
@@ -152,12 +146,10 @@ export async function buildPlanChangeOptions(prisma, organizationId) {
           plan: serializeCatalogPlan(planId),
           direction: 'current',
           action: 'current',
-          selectable: false,
-          blockers: [],
           warnings: [],
         }
       }
-      return evaluatePlanChangeSync(currentPlanId, planId, usage)
+      return evaluatePlanChangeSync(currentPlanId, planId)
     })
     .sort((a, b) => a.plan.tier - b.plan.tier)
 
@@ -168,41 +160,14 @@ export async function buildPlanChangeOptions(prisma, organizationId) {
   }
 }
 
-function evaluatePlanChangeSync(currentPlanId, targetPlanId, usage) {
-  const targetPlan = catalogPlan(targetPlanId)
-  const blockers = []
-
-  if (usage.users > targetPlan.seats) {
-    blockers.push({
-      code: 'SEAT_LIMIT',
-      message: `Remove ${usage.users - targetPlan.seats} team member(s) first.`,
-      current: usage.users,
-      limit: targetPlan.seats,
-    })
-  }
-
-  const targetSurveyCap = maxSurveys(targetPlanId)
-  if (targetSurveyCap != null && usage.surveys > targetSurveyCap) {
-    blockers.push({
-      code: 'SURVEY_LIMIT',
-      message: `Delete ${usage.surveys - targetSurveyCap} survey(s) first.`,
-      current: usage.surveys,
-      limit: targetSurveyCap,
-    })
-  }
-
+function evaluatePlanChangeSync(currentPlanId, targetPlanId) {
   const direction = isPlanUpgrade(currentPlanId, targetPlanId) ? 'upgrade' : 'downgrade'
-  const selfService = Boolean(targetPlan.selfService)
-  const action = selfService ? 'self_service' : 'request'
 
   return {
     planId: targetPlanId,
     plan: serializeCatalogPlan(targetPlanId),
     direction,
-    action,
-    // Requests are always allowed; self-service still respects usage blockers.
-    selectable: selfService ? blockers.length === 0 : true,
-    blockers,
+    action: 'request',
     warnings: direction === 'downgrade' ? downgradeWarnings(currentPlanId, targetPlanId) : [],
   }
 }

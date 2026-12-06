@@ -113,6 +113,20 @@ export async function sendInviteEmail(app, {
   return { row, acceptUrl }
 }
 
+async function notifyPlatformOwners(app, payload) {
+  const owners = await app.prisma.user.findMany({
+    where: { role: ROLES.PLATFORM_OWNER },
+    select: { email: true },
+  })
+  if (!owners.length) return { sent: 0 }
+
+  await Promise.all(owners.map((owner) => app.mailer.send({
+    to: owner.email,
+    ...payload,
+  })))
+  return { sent: owners.length }
+}
+
 /**
  * Email every platform owner about a pending signup access request.
  * Includes the same fields the requester submitted (never the password).
@@ -125,14 +139,8 @@ export async function notifyPlatformOwnersOfAccessRequest(app, {
   intendedPlanId = null,
   requestedAt = null,
 }) {
-  const owners = await app.prisma.user.findMany({
-    where: { role: ROLES.PLATFORM_OWNER },
-    select: { email: true },
-  })
-  if (!owners.length) return { sent: 0 }
-
   const plan = intendedPlanId ? catalogPlan(intendedPlanId) : null
-  const payload = accessRequestEmail({
+  return notifyPlatformOwners(app, accessRequestEmail({
     appUrl: app.config.appUrl,
     organizationName,
     requesterName,
@@ -140,13 +148,7 @@ export async function notifyPlatformOwnersOfAccessRequest(app, {
     organizationWebsite,
     intendedPlanName: plan?.name || null,
     requestedAt,
-  })
-
-  await Promise.all(owners.map((owner) => app.mailer.send({
-    to: owner.email,
-    ...payload,
-  })))
-  return { sent: owners.length }
+  }))
 }
 
 /**
@@ -163,14 +165,8 @@ export async function notifyPlatformOwnersOfBillingRequest(app, {
   note = null,
   requestedAt = null,
 }) {
-  const owners = await app.prisma.user.findMany({
-    where: { role: ROLES.PLATFORM_OWNER },
-    select: { email: true },
-  })
-  if (!owners.length) return { sent: 0 }
-
   const targetPlan = targetPlanId ? catalogPlan(targetPlanId) : null
-  const payload = billingRequestEmail({
+  return notifyPlatformOwners(app, billingRequestEmail({
     appUrl: app.config.appUrl,
     organizationName,
     requesterName,
@@ -180,11 +176,5 @@ export async function notifyPlatformOwnersOfBillingRequest(app, {
     targetPlanName: targetPlan?.name || null,
     note,
     requestedAt,
-  })
-
-  await Promise.all(owners.map((owner) => app.mailer.send({
-    to: owner.email,
-    ...payload,
-  })))
-  return { sent: owners.length }
+  }))
 }

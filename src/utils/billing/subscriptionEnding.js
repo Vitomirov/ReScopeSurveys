@@ -15,7 +15,7 @@ export function daysUntilPeriodEnd(currentPeriodEnd, now = Date.now()) {
 /**
  * @returns {null | {
  *   kind: 'trial_ending' | 'trial_expired' | 'past_due' | 'canceled',
- *   severity: 'warning' | 'urgent' | 'critical',
+ *   severity: 'warning' | 'critical',
  *   daysLeft: number | null,
  *   persistDismiss: boolean,
  * }}
@@ -42,7 +42,7 @@ export function getSubscriptionEndingReminder(subscription, now = Date.now()) {
     if (daysLeft <= SUBSCRIPTION_ENDING_WARN_DAYS) {
       return {
         kind: 'trial_ending',
-        severity: daysLeft <= 3 ? 'urgent' : 'warning',
+        severity: daysLeft <= 3 ? 'critical' : 'warning',
         daysLeft,
         persistDismiss: true,
       }

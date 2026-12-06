@@ -16,6 +16,10 @@ export function authLink(appUrl, view, token) {
   return `${appUrl}/#/${view}?token=${encodeURIComponent(token)}`
 }
 
+function consoleLink(appUrl) {
+  return `${String(appUrl || '').replace(/\/$/, '')}/#/`
+}
+
 function render({ heading, intro, cta, link, footer }) {
   const text = [heading, '', intro, '', `${cta}: ${link}`, '', footer].join('\n')
   const html = `
@@ -29,6 +33,50 @@ function render({ heading, intro, cta, link, footer }) {
   <p style="margin:0;font-size:12px;color:#6b7280">${escapeHtml(footer)}</p>
 </div>`.trim()
   return { text, html }
+}
+
+function detailCellHtml(label, value) {
+  let cell = escapeHtml(value || '—')
+  if (label === 'Website' && value) {
+    cell = `<a href="${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
+  } else if (label === 'Email' && value) {
+    cell = `<a href="mailto:${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
+  } else {
+    cell = `<span style="font-weight:600">${cell}</span>`
+  }
+  return `<tr>
+      <td style="padding:4px 12px 4px 0;color:#6b7280;vertical-align:top;white-space:nowrap">${escapeHtml(label)}</td>
+      <td style="padding:4px 0;color:#111827">${cell}</td>
+    </tr>`
+}
+
+/** Platform-owner alert with a detail table + console CTA. */
+function detailEmail({
+  subject,
+  heading,
+  intro,
+  details,
+  link,
+  cta = 'Open platform console',
+  footer,
+}) {
+  const detailText = details.map(([label, value]) => `${label}: ${value || '—'}`).join('\n')
+  const detailHtml = details.map(([label, value]) => detailCellHtml(label, value)).join('')
+
+  const text = [heading, '', intro, '', detailText, '', `Open console: ${link}`, '', footer].join('\n')
+  const html = `
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.5">
+  <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(heading)}</h2>
+  <p style="margin:0 0 16px">${escapeHtml(intro)}</p>
+  <table style="border-collapse:collapse;margin:0 0 20px;font-size:14px">${detailHtml}</table>
+  <p style="margin:0 0 20px">
+    <a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">${escapeHtml(cta)}</a>
+  </p>
+  <p style="margin:0 0 8px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:<br>${escapeHtml(link)}</p>
+  <p style="margin:0;font-size:12px;color:#6b7280">${escapeHtml(footer)}</p>
+</div>`.trim()
+
+  return { subject, text, html }
 }
 
 export function inviteEmail({ appUrl, token, organizationName, inviterName, expiresInDays }) {
@@ -83,53 +131,21 @@ export function accessRequestEmail({
   intendedPlanName,
   requestedAt,
 }) {
-  const link = `${String(appUrl || '').replace(/\/$/, '')}/#/`
-  const details = [
-    ['Organization', organizationName],
-    ['Website', organizationWebsite],
-    ['Contact name', requesterName],
-    ['Email', requesterEmail],
-    ['Requested plan', intendedPlanName || 'Free Trial'],
-    ['Requested at', requestedAt || '—'],
-  ]
-  const detailText = details.map(([label, value]) => `${label}: ${value || '—'}`).join('\n')
-  const detailHtml = details.map(([label, value]) => {
-    let cell = escapeHtml(value || '—')
-    if (label === 'Website' && value) {
-      cell = `<a href="${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
-    } else if (label === 'Email' && value) {
-      cell = `<a href="mailto:${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
-    } else {
-      cell = `<span style="font-weight:600">${cell}</span>`
-    }
-    return `<tr>
-      <td style="padding:4px 12px 4px 0;color:#6b7280;vertical-align:top;white-space:nowrap">${escapeHtml(label)}</td>
-      <td style="padding:4px 0;color:#111827">${cell}</td>
-    </tr>`
-  }).join('')
-
-  const heading = 'New access request'
-  const intro = `${requesterName || 'Someone'} requested access for ${organizationName || 'a new organization'}. Review the details below and approve them in the platform console.`
-  const footer = 'Open the platform console while signed in as the platform owner to approve or delete this organization.'
-
-  const text = [heading, '', intro, '', detailText, '', `Open console: ${link}`, '', footer].join('\n')
-  const html = `
-<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.5">
-  <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(heading)}</h2>
-  <p style="margin:0 0 16px">${escapeHtml(intro)}</p>
-  <table style="border-collapse:collapse;margin:0 0 20px;font-size:14px">${detailHtml}</table>
-  <p style="margin:0 0 20px">
-    <a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Open platform console</a>
-  </p>
-  <p style="margin:0 0 8px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:<br>${escapeHtml(link)}</p>
-  <p style="margin:0;font-size:12px;color:#6b7280">${escapeHtml(footer)}</p>
-</div>`.trim()
-
-  return {
+  return detailEmail({
     subject: `Access request: ${organizationName || 'new organization'}`,
-    text,
-    html,
-  }
+    heading: 'New access request',
+    intro: `${requesterName || 'Someone'} requested access for ${organizationName || 'a new organization'}. Review the details below and approve them in the platform console.`,
+    details: [
+      ['Organization', organizationName],
+      ['Website', organizationWebsite],
+      ['Contact name', requesterName],
+      ['Email', requesterEmail],
+      ['Requested plan', intendedPlanName || 'Free Trial'],
+      ['Requested at', requestedAt || '—'],
+    ],
+    link: consoleLink(appUrl),
+    footer: 'Open the platform console while signed in as the platform owner to approve or delete this organization.',
+  })
 }
 
 /** Platform-owner alert when an org asks to change or cancel a plan (billing is offline). */
@@ -144,59 +160,29 @@ export function billingRequestEmail({
   note,
   requestedAt,
 }) {
-  const link = `${String(appUrl || '').replace(/\/$/, '')}/#/`
   const isCancel = requestType === 'cancel'
   const requestLabel = isCancel
     ? 'Cancellation'
     : `Change to ${targetPlanName || 'another plan'}`
 
-  const details = [
-    ['Organization', organizationName],
-    ['Contact name', requesterName],
-    ['Email', requesterEmail],
-    ['Current plan', currentPlanName || '—'],
-    ['Request', requestLabel],
-    ['Note', note || '—'],
-    ['Requested at', requestedAt || '—'],
-  ]
-  const detailText = details.map(([label, value]) => `${label}: ${value || '—'}`).join('\n')
-  const detailHtml = details.map(([label, value]) => {
-    let cell = escapeHtml(value || '—')
-    if (label === 'Email' && value) {
-      cell = `<a href="mailto:${escapeHtml(value)}" style="color:#4f46e5;font-weight:600">${escapeHtml(value)}</a>`
-    } else {
-      cell = `<span style="font-weight:600">${cell}</span>`
-    }
-    return `<tr>
-      <td style="padding:4px 12px 4px 0;color:#6b7280;vertical-align:top;white-space:nowrap">${escapeHtml(label)}</td>
-      <td style="padding:4px 0;color:#111827">${cell}</td>
-    </tr>`
-  }).join('')
-
-  const heading = isCancel ? 'Plan cancellation request' : 'Plan change request'
-  const intro = `${requesterName || 'Someone'} from ${organizationName || 'an organization'} asked to ${
-    isCancel ? 'cancel their plan' : `move to ${targetPlanName || 'a different plan'}`
-  }. Billing stays offline — complete any agreement outside Rescope, then update their subscription in the platform console.`
-  const footer = 'Open the platform console as the platform owner to update their plan or status after you handle billing offline.'
-
-  const text = [heading, '', intro, '', detailText, '', `Open console: ${link}`, '', footer].join('\n')
-  const html = `
-<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.5">
-  <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(heading)}</h2>
-  <p style="margin:0 0 16px">${escapeHtml(intro)}</p>
-  <table style="border-collapse:collapse;margin:0 0 20px;font-size:14px">${detailHtml}</table>
-  <p style="margin:0 0 20px">
-    <a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Open platform console</a>
-  </p>
-  <p style="margin:0 0 8px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:<br>${escapeHtml(link)}</p>
-  <p style="margin:0;font-size:12px;color:#6b7280">${escapeHtml(footer)}</p>
-</div>`.trim()
-
-  return {
+  return detailEmail({
     subject: isCancel
       ? `Cancel request: ${organizationName || 'organization'}`
       : `Plan request: ${organizationName || 'organization'} → ${targetPlanName || 'new plan'}`,
-    text,
-    html,
-  }
+    heading: isCancel ? 'Plan cancellation request' : 'Plan change request',
+    intro: `${requesterName || 'Someone'} from ${organizationName || 'an organization'} asked to ${
+      isCancel ? 'cancel their plan' : `move to ${targetPlanName || 'a different plan'}`
+    }. Billing stays offline — complete any agreement outside Rescope, then update their subscription in the platform console.`,
+    details: [
+      ['Organization', organizationName],
+      ['Contact name', requesterName],
+      ['Email', requesterEmail],
+      ['Current plan', currentPlanName || '—'],
+      ['Request', requestLabel],
+      ['Note', note || '—'],
+      ['Requested at', requestedAt || '—'],
+    ],
+    link: consoleLink(appUrl),
+    footer: 'Open the platform console as the platform owner to update their plan or status after you handle billing offline.',
+  })
 }

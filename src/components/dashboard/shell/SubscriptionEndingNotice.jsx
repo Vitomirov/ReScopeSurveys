@@ -78,9 +78,7 @@ export function SubscriptionEndingNotice({ session }) {
   if (!open || !reminder) return null
 
   const copy = noticeCopy(reminder)
-  const tone = reminder.severity === 'critical' || reminder.severity === 'urgent'
-    ? 'border-amber-200'
-    : 'border-ink-200'
+  const tone = reminder.severity === 'critical' ? 'border-amber-200' : 'border-ink-200'
 
   const dismiss = () => {
     setOpen(false)

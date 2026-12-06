@@ -20,12 +20,7 @@ function gridColsClass(count) {
 }
 
 function PlanCard({ option, currency, changing, onSelect }) {
-  const { plan, direction, action, selectable, blockers, warnings } = option
-  const isRequest = action === 'request'
-  const isUpgrade = direction === 'upgrade'
-  const label = isRequest
-    ? (isUpgrade ? AUTH_BILLING.requestUpgrade : AUTH_BILLING.requestDowngrade)
-    : (isUpgrade ? AUTH_BILLING.upgradePlan : AUTH_BILLING.downgradePlan)
+  const { plan, warnings } = option
 
   return (
     <div className="flex flex-col h-full rounded-xl border border-ink-100 bg-white p-3 transition-colors">
@@ -48,32 +43,16 @@ function PlanCard({ option, currency, changing, onSelect }) {
         ))}
       </ul>
 
-      {selectable ? (
-        <button
-          type="button"
-          disabled={changing}
-          onClick={() => onSelect(option)}
-          className={[
-            'w-full text-xs font-semibold px-3 py-2 rounded-lg transition-all disabled:opacity-60 mt-auto',
-            isUpgrade || isRequest ? 'btn-primary justify-center' : 'btn-ghost border border-ink-200 hover:bg-ink-50',
-          ].join(' ')}
-        >
-          {label}
-        </button>
-      ) : (
-        <div className="space-y-1.5 mt-auto">
-          <button type="button" disabled className="w-full btn-ghost border border-ink-200 text-xs py-2 opacity-50">
-            {label}
-          </button>
-          {blockers.map(blocker => (
-            <p key={blocker.code} className="text-[10px] text-amber-700 leading-snug">
-              {blocker.message}
-            </p>
-          ))}
-        </div>
-      )}
+      <button
+        type="button"
+        disabled={changing}
+        onClick={() => onSelect(option)}
+        className="w-full text-xs font-semibold px-3 py-2 rounded-lg transition-all disabled:opacity-60 mt-auto btn-primary justify-center"
+      >
+        {AUTH_BILLING.requestPlan}
+      </button>
 
-      {isRequest && warnings?.length > 0 && (
+      {warnings?.length > 0 && (
         <ul className="mt-2 space-y-0.5">
           {warnings.map(w => (
             <li key={w} className="text-[10px] text-ink-400 leading-snug">• {w}</li>
@@ -179,42 +158,6 @@ export function BillingRequestConfirmDialog({
             {changing
               ? 'Sending…'
               : (isCancel ? AUTH_BILLING.requestCancelSubmit : AUTH_BILLING.requestSubmit)}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export function DowngradeConfirmDialog({ option, changing, onCancel, onConfirm }) {
-  if (!option) return null
-
-  return (
-    <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full">
-        <h3 className="text-base font-bold text-ink-800 mb-2">{AUTH_BILLING.confirmDowngradeTitle}</h3>
-        <p className="text-sm text-ink-500 mb-4">{AUTH_BILLING.confirmDowngradeBody}</p>
-        <p className="text-sm font-semibold text-ink-700 mb-2">
-          Switch to {option.plan.name} ({formatPlanPrice(option.plan.priceCents)})
-        </p>
-        {option.warnings?.length > 0 && (
-          <ul className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4 space-y-1">
-            {option.warnings.map(w => (
-              <li key={w}>• {w}</li>
-            ))}
-          </ul>
-        )}
-        <div className="flex gap-3">
-          <button type="button" onClick={onCancel} disabled={changing} className="flex-1 btn-ghost border border-ink-200">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={changing}
-            className="flex-1 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all disabled:opacity-60"
-          >
-            {changing ? 'Updating…' : AUTH_BILLING.downgradePlan}
           </button>
         </div>
       </div>
