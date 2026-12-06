@@ -21,7 +21,9 @@ function consoleLink(appUrl) {
 }
 
 function render({ heading, intro, cta, link, footer }) {
-  const text = [heading, '', intro, '', `${cta}: ${link}`, '', footer].join('\n')
+  // Keep the URL alone on its line (and in <…>) so plain-text auto-linkers
+  // do not swallow the following "This link expires…" sentence.
+  const text = [heading, '', intro, '', `${cta}:`, `<${link}>`, '', footer].join('\n')
   const html = `
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.5">
   <h2 style="font-size:18px;margin:0 0 12px">${escapeHtml(heading)}</h2>
@@ -29,7 +31,8 @@ function render({ heading, intro, cta, link, footer }) {
   <p style="margin:0 0 20px">
     <a href="${escapeHtml(link)}" style="display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">${escapeHtml(cta)}</a>
   </p>
-  <p style="margin:0 0 8px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:<br>${escapeHtml(link)}</p>
+  <p style="margin:0 0 8px;font-size:12px;color:#6b7280">If the button does not work, copy this link into your browser:</p>
+  <p style="margin:0 0 12px;font-size:12px;color:#6b7280;word-break:break-all">${escapeHtml(link)}</p>
   <p style="margin:0;font-size:12px;color:#6b7280">${escapeHtml(footer)}</p>
 </div>`.trim()
   return { text, html }

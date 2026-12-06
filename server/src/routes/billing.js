@@ -50,7 +50,10 @@ import {
   withTrialExpiredNotifiedAt,
 } from '../lib/billing/trialExpiryNotice.js'
 import { isTrialExpired } from '../../../shared/subscriptionEnding.js'
-import { notifyPlatformOwnersOfBillingRequest } from '../lib/auth/accountLinks.js'
+import {
+  notifyPlatformOwnersOfBillingRequest,
+  sendVerificationEmail,
+} from '../lib/auth/accountLinks.js'
 import { deleteOrganization } from '../lib/platform/deleteOrganization.js'
 import { appendAudit } from '../lib/audit.js'
 import { loadConfig } from '../config.js'
@@ -525,6 +528,7 @@ export async function registerVendorRoutes(app) {
     })
     if (!org) return reply.code(404).send({ error: 'Organization not found' })
 
+    const wasPending = !isOrgAccessApproved(org.settings)
     const settings = withAccessStatus(org.settings, 'approved')
     const updated = await app.prisma.organization.update({
       where: { id: org.id },
@@ -540,6 +544,19 @@ export async function registerVendorRoutes(app) {
       targetEntity: 'Organization',
       targetId: org.id,
     })
+
+    // Confirmation mail starts after approval — signup only alerts platform owners.
+    if (wasPending) {
+      const unverified = await app.prisma.user.findMany({
+        where: { organizationId: org.id, emailVerifiedAt: null },
+        select: { id: true, email: true, name: true, username: true, organizationId: true },
+      })
+      await Promise.all(unverified.map((user) =>
+        sendVerificationEmail(app, user).catch((err) =>
+          request.log.error(err, 'verification email failed after org approve'),
+        ),
+      ))
+    }
 
     // Client already has the team list; only refresh access + billing after approve.
     return {

@@ -47,6 +47,13 @@ export function isAccountLinkView(view) {
   return ACCOUNT_LINK_VIEWS.includes(view)
 }
 
+/** Strip trailing junk plain-text auto-linkers append after base64url tokens. */
+function sanitizeAccountLinkToken(raw) {
+  if (typeof raw !== 'string') return null
+  const match = raw.trim().match(/^[A-Za-z0-9_-]+/)
+  return match ? match[0] : null
+}
+
 function parsePublicAppHash(hash = '') {
   const path = hashPath(hash)
   const match = path.match(PUBLIC_APP_HASH)
@@ -62,7 +69,9 @@ function parsePublicAppHash(hash = '') {
       signupPlanId: match[1] === 'signup'
         ? normalizeSignupPlanId(query.get('plan'))
         : null,
-      token: isAccountLinkView(match[1]) ? (query.get('token') || null) : null,
+      token: isAccountLinkView(match[1])
+        ? sanitizeAccountLinkToken(query.get('token'))
+        : null,
     }
   }
   return null

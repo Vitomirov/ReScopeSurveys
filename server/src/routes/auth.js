@@ -28,10 +28,7 @@ import {
   assertUsernameAvailableInOrg,
   deriveUsernameForOrg,
 } from '../lib/auth/userIdentity.js'
-import {
-  notifyPlatformOwnersOfAccessRequest,
-  sendVerificationEmail,
-} from '../lib/auth/accountLinks.js'
+import { notifyPlatformOwnersOfAccessRequest } from '../lib/auth/accountLinks.js'
 import { catalogPlan } from '../../../shared/planCatalog.js'
 import { loadProductSession } from '../lib/auth/productAccess.js'
 import { appendAudit } from '../lib/audit.js'
@@ -133,10 +130,8 @@ export async function registerAuthRoutes(app) {
       return { org, user }
     })
 
-    // Email delivery must never block or fail account creation.
-    if (!user.emailVerifiedAt) {
-      sendVerificationEmail(app, user).catch(err => request.log.error(err, 'verification email failed'))
-    }
+    // Platform owners are notified immediately. Email confirmation for the
+    // signup admin waits until access is approved (see vendor approve route).
     notifyPlatformOwnersOfAccessRequest(app, {
       organizationName: org.name,
       requesterName: user.name,
