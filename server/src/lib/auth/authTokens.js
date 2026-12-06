@@ -36,7 +36,7 @@ function isPending(row) {
  * One-time tokens are base64url. Plain-text email auto-linkers often append the
  * next line ("This link expires…"); keep only the token alphabet from the start.
  */
-export function normalizeRawAuthToken(rawToken) {
+function normalizeRawAuthToken(rawToken) {
   if (typeof rawToken !== 'string') return null
   const match = rawToken.trim().match(/^[A-Za-z0-9_-]+/)
   return match ? match[0] : null

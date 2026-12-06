@@ -77,5 +77,3 @@ export function AcceptInvitePage({ token, onLogin, onGoHome }) {
     </AccountPageShell>
   )
 }
-
-export default AcceptInvitePage

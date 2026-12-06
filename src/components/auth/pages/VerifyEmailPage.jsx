@@ -95,5 +95,3 @@ export function VerifyEmailPage({ token, session, onSessionUpdate, onGoHome }) {
     </AccountPageShell>
   )
 }
-
-export default VerifyEmailPage

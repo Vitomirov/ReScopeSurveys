@@ -59,5 +59,3 @@ export function ResetPasswordPage({ token, onLogin, onGoHome }) {
     </AccountPageShell>
   )
 }
-
-export default ResetPasswordPage
