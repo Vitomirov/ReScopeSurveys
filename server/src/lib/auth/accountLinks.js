@@ -16,6 +16,7 @@ import { ROLES } from './roles.js'
 import {
   authLink,
   accessRequestEmail,
+  billingRequestEmail,
   inviteEmail,
   resetPasswordEmail,
   verifyEmail,
@@ -138,6 +139,46 @@ export async function notifyPlatformOwnersOfAccessRequest(app, {
     requesterEmail,
     organizationWebsite,
     intendedPlanName: plan?.name || null,
+    requestedAt,
+  })
+
+  await Promise.all(owners.map((owner) => app.mailer.send({
+    to: owner.email,
+    ...payload,
+  })))
+  return { sent: owners.length }
+}
+
+/**
+ * Email every platform owner about a plan change or cancel request.
+ * Billing remains offline — owners update the org subscription after follow-up.
+ */
+export async function notifyPlatformOwnersOfBillingRequest(app, {
+  organizationName,
+  requesterName,
+  requesterEmail,
+  currentPlanName = null,
+  requestType,
+  targetPlanId = null,
+  note = null,
+  requestedAt = null,
+}) {
+  const owners = await app.prisma.user.findMany({
+    where: { role: ROLES.PLATFORM_OWNER },
+    select: { email: true },
+  })
+  if (!owners.length) return { sent: 0 }
+
+  const targetPlan = targetPlanId ? catalogPlan(targetPlanId) : null
+  const payload = billingRequestEmail({
+    appUrl: app.config.appUrl,
+    organizationName,
+    requesterName,
+    requesterEmail,
+    currentPlanName,
+    requestType,
+    targetPlanName: targetPlan?.name || null,
+    note,
     requestedAt,
   })
 

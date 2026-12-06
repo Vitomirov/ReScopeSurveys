@@ -1,5 +1,6 @@
 const STATUS_COLORS = {
   pending:  'bg-amber-50 text-amber-700 border-amber-200',
+  plan_request: 'bg-violet-50 text-violet-700 border-violet-200',
   trialing: 'bg-sky-50 text-sky-700 border-sky-200',
   active:   'bg-emerald-50 text-emerald-700 border-emerald-200',
   past_due: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -16,7 +17,7 @@ export function StatusPill({ status }) {
   const cls = STATUS_COLORS[status] || 'bg-ink-50 text-ink-600 border-ink-200'
   return (
     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border capitalize ${cls}`}>
-      {status.replace('_', ' ')}
+      {status === 'plan_request' ? 'plan request' : status.replace('_', ' ')}
     </span>
   )
 }

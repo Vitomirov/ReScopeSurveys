@@ -106,11 +106,13 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
           organization: {
             ...prev.organization,
             surveyDomain: data.surveyDomain || '',
+            billingRequest: data.billingRequest ?? null,
           },
         }
         onCacheDetail(orgId, next)
         onOrgListPatch(orgId, {
           subscription: data.subscription,
+          billingRequest: data.billingRequest ?? null,
         })
         return next
       })
@@ -237,6 +239,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const { organization, subscription, invoices, users = [] } = detail
   const accessPending = organization.accessStatus === 'pending'
   const accessRequest = organization.accessRequest || null
+  const billingRequest = organization.billingRequest || null
   const panelAvailable = Boolean(
     detail.panelAvailable ?? (subscription?.planId && isEnterprisePlan(subscription.planId)),
   )
@@ -303,6 +306,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
               : subscription?.status
                 ? <StatusPill status={subscription.status} />
                 : null}
+            {billingRequest && <StatusPill status="plan_request" />}
           </div>
           <p className="text-xs text-ink-400">
             {AUTH_BILLING.orgJoined} {formatDate(organization.createdAt)}
@@ -380,6 +384,48 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
         </div>
       )}
 
+      {billingRequest && (
+        <div className="card p-4 mb-6 border-violet-200 bg-violet-50/40 space-y-3">
+          <h4 className="text-sm font-semibold text-ink-800">{AUTH_BILLING.billingRequestTitle}</h4>
+          <p className="text-sm text-ink-600 leading-relaxed">{AUTH_BILLING.billingRequestHint}</p>
+          <dl className="grid sm:grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <div>
+              <dt className="text-xs text-ink-500">{AUTH_BILLING.billingRequestType}</dt>
+              <dd className="font-medium text-ink-800">
+                {billingRequest.type === 'cancel'
+                  ? AUTH_BILLING.billingRequestCancel
+                  : AUTH_BILLING.billingRequestChange(billingRequest.targetPlanName)}
+              </dd>
+            </div>
+            {(billingRequest.requestedBy?.name || billingRequest.requestedBy?.email) && (
+              <div>
+                <dt className="text-xs text-ink-500">{AUTH_BILLING.billingRequestFrom}</dt>
+                <dd className="font-medium text-ink-800">
+                  {billingRequest.requestedBy?.name || billingRequest.requestedBy?.email}
+                  {billingRequest.requestedBy?.email && billingRequest.requestedBy?.name && (
+                    <span className="block text-xs font-normal text-ink-500 break-all">
+                      {billingRequest.requestedBy.email}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )}
+            {billingRequest.requestedAt && (
+              <div>
+                <dt className="text-xs text-ink-500">{AUTH_BILLING.billingRequestAt}</dt>
+                <dd className="font-medium text-ink-800">{formatDate(billingRequest.requestedAt)}</dd>
+              </div>
+            )}
+            {billingRequest.note && (
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-ink-500">{AUTH_BILLING.billingRequestNote}</dt>
+                <dd className="font-medium text-ink-800 whitespace-pre-wrap">{billingRequest.note}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+
       <div className="card p-4 mb-6">
         <h4 className="text-sm font-semibold text-ink-800 mb-1">{AUTH_BILLING.orgTeam}</h4>
         {!panelAvailable && (
@@ -448,7 +494,16 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="text-sm">
               <span className="text-ink-500 text-xs block mb-1">Plan</span>
-              <select value={planId} onChange={e => setPlanId(e.target.value)} className="input-base w-full text-sm">
+              <select
+                value={planId}
+                onChange={e => {
+                  const next = e.target.value
+                  setPlanId(next)
+                  // Paid plans with status still "trialing" + expired period look inactive to gates.
+                  if (next !== 'free_trial' && status === 'trialing') setStatus('active')
+                }}
+                className="input-base w-full text-sm"
+              >
                 {PLANS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
@@ -882,12 +937,13 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                   {org.userCount} users
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2 shrink-0">
+                              <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                                 {org.accessStatus === 'pending'
                                   ? <StatusPill status="pending" />
                                   : org.subscription?.status
                                     ? <StatusPill status={org.subscription.status} />
                                     : null}
+                                {org.billingRequest && <StatusPill status="plan_request" />}
                                 <ChevronRight size={16} className="text-ink-300" />
                               </div>
                             </div>
@@ -921,11 +977,14 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                 </td>
                                 <td className="px-4 py-3 text-ink-600">{org.subscription?.planName ?? '—'}</td>
                                 <td className="px-4 py-3">
-                                  {org.accessStatus === 'pending'
-                                    ? <StatusPill status="pending" />
-                                    : org.subscription?.status
-                                      ? <StatusPill status={org.subscription.status} />
-                                      : <span className="text-ink-300">—</span>}
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {org.accessStatus === 'pending'
+                                      ? <StatusPill status="pending" />
+                                      : org.subscription?.status
+                                        ? <StatusPill status={org.subscription.status} />
+                                        : <span className="text-ink-300">—</span>}
+                                    {org.billingRequest && <StatusPill status="plan_request" />}
+                                  </div>
                                 </td>
                                 <td className="px-4 py-3 text-right text-ink-600">{org.userCount}</td>
                                 <td className="px-4 py-3 text-right text-ink-600">{org.surveyCount}</td>

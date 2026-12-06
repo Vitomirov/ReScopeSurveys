@@ -15,6 +15,7 @@ import {
   catalogPlan,
   isPlanDowngrade,
   isPlanUpgrade,
+  PLAN_CATALOG_IDS,
   selfServiceTargetPlanIds,
   serializeCatalogPlan,
 } from '../../../../shared/planCatalog.js'
@@ -135,8 +136,11 @@ export async function buildPlanChangeOptions(prisma, organizationId) {
   const currentPlanId = subscription.planId
   const usage = await loadOrgUsage(prisma, organizationId)
 
+  // Paid catalog plans are requestable (billing is offline). selfService plans
+  // stay available for instant apply if ever enabled.
   const displayIds = [...new Set([
     currentPlanId,
+    ...PLAN_CATALOG_IDS.filter((id) => !isFreeTrialPlan(id)),
     ...selfServiceTargetPlanIds(currentPlanId),
   ])]
 
@@ -147,6 +151,7 @@ export async function buildPlanChangeOptions(prisma, organizationId) {
           planId,
           plan: serializeCatalogPlan(planId),
           direction: 'current',
+          action: 'current',
           selectable: false,
           blockers: [],
           warnings: [],
@@ -187,12 +192,16 @@ function evaluatePlanChangeSync(currentPlanId, targetPlanId, usage) {
   }
 
   const direction = isPlanUpgrade(currentPlanId, targetPlanId) ? 'upgrade' : 'downgrade'
+  const selfService = Boolean(targetPlan.selfService)
+  const action = selfService ? 'self_service' : 'request'
 
   return {
     planId: targetPlanId,
     plan: serializeCatalogPlan(targetPlanId),
     direction,
-    selectable: blockers.length === 0,
+    action,
+    // Requests are always allowed; self-service still respects usage blockers.
+    selectable: selfService ? blockers.length === 0 : true,
     blockers,
     warnings: direction === 'downgrade' ? downgradeWarnings(currentPlanId, targetPlanId) : [],
   }

@@ -37,6 +37,14 @@ import {
   markOrgBillingSeen,
 } from '../lib/billing/billingNotifications.js'
 import { buildPlanChangeOptions, applyPlanChange } from '../lib/billing/changePlan.js'
+import {
+  buildBillingRequest,
+  clearBillingRequest,
+  saveBillingRequest,
+  serializeBillingRequest,
+  withBillingRequest,
+} from '../lib/billing/billingRequests.js'
+import { notifyPlatformOwnersOfBillingRequest } from '../lib/auth/accountLinks.js'
 import { deleteOrganization } from '../lib/platform/deleteOrganization.js'
 import { appendAudit } from '../lib/audit.js'
 import { loadConfig } from '../config.js'
@@ -108,12 +116,73 @@ export async function registerBillingRoutes(app) {
       brandKit: readBrandKit(org?.settings),
       embedAllowedOrigins: readEmbedAllowedOrigins(org?.settings),
       planFeatures: planFeatureSummary(subscription.planId),
+      billingRequest: serializeBillingRequest(org?.settings),
       usage: {
         surveys: surveyCount,
         users: userCount,
       },
       invoices:     invoices.map(serializeInvoice),
     }
+  })
+
+  app.post('/api/billing/requests', { preHandler: adminOnly }, async (request, reply) => {
+    const { type, targetPlanId, note } = request.body ?? {}
+    const orgId = request.organizationId
+    const [subscription, org] = await Promise.all([
+      ensureOrgBilling(app.prisma, orgId),
+      app.prisma.organization.findUnique({
+        where: { id: orgId },
+        select: { id: true, name: true, settings: true },
+      }),
+    ])
+    if (!org) return reply.code(404).send({ error: 'Organization not found' })
+
+    const built = buildBillingRequest({
+      type,
+      targetPlanId,
+      note,
+      user: request.auth.user,
+      currentPlanId: subscription.planId,
+    })
+    if (!built.ok) {
+      return reply.code(400).send({ error: built.error, code: built.code })
+    }
+
+    const saved = await saveBillingRequest(app.prisma, orgId, built.request)
+    if (!saved.ok) {
+      return reply.code(404).send({ error: saved.error, code: saved.code })
+    }
+    app.cache.invalidateOrg(orgId)
+
+    const currentPlan = planById(subscription.planId)
+    await notifyPlatformOwnersOfBillingRequest(app, {
+      organizationName: org.name,
+      requesterName: request.auth.user?.name || request.auth.user?.email,
+      requesterEmail: request.auth.user?.email,
+      currentPlanName: currentPlan?.name || subscription.planId,
+      requestType: built.request.type,
+      targetPlanId: built.request.targetPlanId,
+      note: built.request.note,
+      requestedAt: built.request.requestedAt,
+    })
+
+    return { billingRequest: saved.billingRequest }
+  })
+
+  app.delete('/api/billing/requests', { preHandler: adminOnly }, async (request, reply) => {
+    const orgId = request.organizationId
+    const org = await app.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { settings: true },
+    })
+    if (!org) return reply.code(404).send({ error: 'Organization not found' })
+    if (!serializeBillingRequest(org.settings)) {
+      return reply.code(404).send({ error: 'No pending request.', code: 'NO_REQUEST' })
+    }
+
+    await clearBillingRequest(app.prisma, orgId)
+    app.cache.invalidateOrg(orgId)
+    return { ok: true, billingRequest: null }
   })
 
   app.get('/api/billing/brand', { preHandler: adminOnly }, async (request) => {
@@ -327,6 +396,7 @@ export async function registerVendorRoutes(app) {
           surveyCount:  org._count.surveys,
           accessStatus,
           accessRequest: accessRequestFromSettings(org, org.users[0] || null),
+          billingRequest: serializeBillingRequest(org.settings),
           subscription: org.subscription
             ? serializeSubscription(org.subscription)
             : null,
@@ -367,6 +437,7 @@ export async function registerVendorRoutes(app) {
         accessStatus,
         // Always include signup/contact snapshot so approved orgs keep website + email.
         accessRequest: accessRequestFromSettings(org, primaryAdmin),
+        billingRequest: serializeBillingRequest(org.settings),
       },
       users: org.users.map(serializeVendorUser),
       panelAvailable: Boolean(subscription && isEnterprisePlan(subscription.planId)),
@@ -484,20 +555,34 @@ export async function registerVendorRoutes(app) {
     })
     app.cache.invalidateOrg(org.id)
 
+    let nextSettings = org.settings
     let organizationSurveyDomain = readSurveyDomain(org.settings)
+    let settingsDirty = false
+
     if (surveyDomain !== undefined) {
-      const settings = patchOrgSettings(org.settings, { surveyDomain })
+      nextSettings = patchOrgSettings(nextSettings, { surveyDomain })
+      organizationSurveyDomain = readSurveyDomain(nextSettings)
+      settingsDirty = true
+    }
+
+    // Fulfilling a vendor subscription edit clears any pending plan/cancel request.
+    if (serializeBillingRequest(nextSettings)) {
+      nextSettings = withBillingRequest(nextSettings, null)
+      settingsDirty = true
+    }
+
+    if (settingsDirty) {
       await app.prisma.organization.update({
         where: { id: org.id },
-        data: { settings },
+        data: { settings: nextSettings },
       })
       app.cache.invalidateOrg(org.id)
-      organizationSurveyDomain = readSurveyDomain(settings)
     }
 
     return {
       subscription: serializeSubscription(updated),
       surveyDomain: organizationSurveyDomain,
+      billingRequest: serializeBillingRequest(nextSettings),
     }
   })
 

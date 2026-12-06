@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { AUTH_BILLING } from '@/constants/auth/authCopy'
 import { formatMoney } from '@/utils/format/format'
@@ -19,8 +20,12 @@ function gridColsClass(count) {
 }
 
 function PlanCard({ option, currency, changing, onSelect }) {
-  const { plan, direction, selectable, blockers } = option
+  const { plan, direction, action, selectable, blockers, warnings } = option
+  const isRequest = action === 'request'
   const isUpgrade = direction === 'upgrade'
+  const label = isRequest
+    ? (isUpgrade ? AUTH_BILLING.requestUpgrade : AUTH_BILLING.requestDowngrade)
+    : (isUpgrade ? AUTH_BILLING.upgradePlan : AUTH_BILLING.downgradePlan)
 
   return (
     <div className="flex flex-col h-full rounded-xl border border-ink-100 bg-white p-3 transition-colors">
@@ -50,15 +55,15 @@ function PlanCard({ option, currency, changing, onSelect }) {
           onClick={() => onSelect(option)}
           className={[
             'w-full text-xs font-semibold px-3 py-2 rounded-lg transition-all disabled:opacity-60 mt-auto',
-            isUpgrade ? 'btn-primary justify-center' : 'btn-ghost border border-ink-200 hover:bg-ink-50',
+            isUpgrade || isRequest ? 'btn-primary justify-center' : 'btn-ghost border border-ink-200 hover:bg-ink-50',
           ].join(' ')}
         >
-          {isUpgrade ? AUTH_BILLING.upgradePlan : AUTH_BILLING.downgradePlan}
+          {label}
         </button>
       ) : (
         <div className="space-y-1.5 mt-auto">
           <button type="button" disabled className="w-full btn-ghost border border-ink-200 text-xs py-2 opacity-50">
-            {isUpgrade ? AUTH_BILLING.upgradePlan : AUTH_BILLING.downgradePlan}
+            {label}
           </button>
           {blockers.map(blocker => (
             <p key={blocker.code} className="text-[10px] text-amber-700 leading-snug">
@@ -66,6 +71,14 @@ function PlanCard({ option, currency, changing, onSelect }) {
             </p>
           ))}
         </div>
+      )}
+
+      {isRequest && warnings?.length > 0 && (
+        <ul className="mt-2 space-y-0.5">
+          {warnings.map(w => (
+            <li key={w} className="text-[10px] text-ink-400 leading-snug">• {w}</li>
+          ))}
+        </ul>
       )}
     </div>
   )
@@ -84,10 +97,6 @@ export function BillingPlanPicker({ plans, currency, changing, onSelectPlan }) {
       <h3 className="text-sm font-semibold text-ink-800 mb-1">{AUTH_BILLING.changePlan}</h3>
       <p className="text-xs text-ink-400 mb-3">{AUTH_BILLING.changePlanSubtitle}</p>
 
-      {/*
-        Mobile: horizontal snap-scroll strip (one card visible at a time).
-        md+: equal-width columns in a single row (2 or 3 plans).
-      */}
       <div
         className={[
           'flex gap-3 overflow-x-auto overscroll-x-contain snap-x snap-mandatory pb-1 -mx-0.5 px-0.5',
@@ -108,6 +117,70 @@ export function BillingPlanPicker({ plans, currency, changing, onSelectPlan }) {
             />
           </div>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/** Confirm dialog for out-of-platform plan change or cancel requests. */
+export function BillingRequestConfirmDialog({
+  open,
+  type,
+  option,
+  changing,
+  onCancel,
+  onConfirm,
+}) {
+  const [note, setNote] = useState('')
+  if (!open) return null
+
+  const isCancel = type === 'cancel'
+  const title = isCancel ? AUTH_BILLING.confirmCancelTitle : AUTH_BILLING.confirmRequestTitle
+  const body = isCancel ? AUTH_BILLING.confirmCancelBody : AUTH_BILLING.confirmRequestBody
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full">
+        <h3 className="text-base font-bold text-ink-800 mb-2">{title}</h3>
+        <p className="text-sm text-ink-500 mb-4">{body}</p>
+        {!isCancel && option?.plan && (
+          <p className="text-sm font-semibold text-ink-700 mb-3">
+            {option.plan.name} ({formatPlanPrice(option.plan.priceCents)})
+          </p>
+        )}
+        {!isCancel && option?.warnings?.length > 0 && (
+          <ul className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-4 space-y-1">
+            {option.warnings.map(w => (
+              <li key={w}>• {w}</li>
+            ))}
+          </ul>
+        )}
+        <label className="block text-xs font-medium text-ink-500 mb-1.5">
+          {AUTH_BILLING.requestNoteLabel}
+        </label>
+        <textarea
+          value={note}
+          onChange={e => setNote(e.target.value)}
+          rows={3}
+          maxLength={500}
+          placeholder={AUTH_BILLING.requestNotePlaceholder}
+          className="input-base w-full text-sm mb-4 resize-y min-h-[4.5rem]"
+        />
+        <div className="flex gap-3">
+          <button type="button" onClick={onCancel} disabled={changing} className="flex-1 btn-ghost border border-ink-200">
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(note.trim() || null)}
+            disabled={changing}
+            className="flex-1 btn-primary text-sm font-semibold px-4 py-2 justify-center disabled:opacity-60"
+          >
+            {changing
+              ? 'Sending…'
+              : (isCancel ? AUTH_BILLING.requestCancelSubmit : AUTH_BILLING.requestSubmit)}
+          </button>
+        </div>
       </div>
     </div>
   )

@@ -6,10 +6,16 @@ import {
   fetchBillingOverview,
   fetchBillingPlans,
   changeSubscriptionPlan,
+  createBillingRequest,
+  withdrawBillingRequest,
 } from '@/api/platform/billing'
 import { InlineLoader, Modal, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
-import { BillingPlanPicker, DowngradeConfirmDialog } from './BillingPlanPicker'
+import {
+  BillingPlanPicker,
+  BillingRequestConfirmDialog,
+  DowngradeConfirmDialog,
+} from './BillingPlanPicker'
 
 export function BillingPanel({ onClose, embedded = false, initialOverview = null, onOverviewChange }) {
   const { toast } = useToast()
@@ -18,6 +24,7 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
   const [overview, setOverview] = useState(initialOverview)
   const [planOptions, setPlanOptions] = useState(null)
   const [pendingDowngrade, setPendingDowngrade] = useState(null)
+  const [requestDialog, setRequestDialog] = useState(null) // { type, option? }
 
   useEffect(() => {
     if (initialOverview) setOverview(initialOverview)
@@ -51,20 +58,23 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
     return () => { alive = false }
   }, [load, toast])
 
+  const patchOverview = (partial) => {
+    setOverview(prev => {
+      const next = { ...prev, ...partial }
+      onOverviewChange?.(next)
+      return next
+    })
+  }
+
   const applyPlanChange = async (option) => {
     setChanging(true)
     try {
       const data = await changeSubscriptionPlan(option.planId)
-      setOverview(prev => {
-        const next = {
-          ...prev,
-          subscription: data.subscription,
-          planFeatures: data.planFeatures,
-          usage: data.usage,
-          invoices: data.invoices ?? prev?.invoices,
-        }
-        onOverviewChange?.(next)
-        return next
+      patchOverview({
+        subscription: data.subscription,
+        planFeatures: data.planFeatures,
+        usage: data.usage,
+        invoices: data.invoices ?? overview?.invoices,
       })
       const plansData = await fetchBillingPlans()
       setPlanOptions(plansData)
@@ -80,7 +90,42 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
     }
   }
 
+  const submitBillingRequest = async (note) => {
+    if (!requestDialog) return
+    setChanging(true)
+    try {
+      const body = requestDialog.type === 'cancel'
+        ? { type: 'cancel', note }
+        : { type: 'change_plan', targetPlanId: requestDialog.option.planId, note }
+      const data = await createBillingRequest(body)
+      patchOverview({ billingRequest: data.billingRequest })
+      setRequestDialog(null)
+      toast({ message: AUTH_BILLING.requestSuccess, type: 'success' })
+    } catch (err) {
+      toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
+    } finally {
+      setChanging(false)
+    }
+  }
+
+  const withdrawRequest = async () => {
+    setChanging(true)
+    try {
+      await withdrawBillingRequest()
+      patchOverview({ billingRequest: null })
+      toast({ message: AUTH_BILLING.requestWithdrawn, type: 'success' })
+    } catch (err) {
+      toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
+    } finally {
+      setChanging(false)
+    }
+  }
+
   const handleSelectPlan = (option) => {
+    if (option.action === 'request') {
+      setRequestDialog({ type: 'change_plan', option })
+      return
+    }
     if (option.direction === 'downgrade') {
       setPendingDowngrade(option)
       return
@@ -91,10 +136,13 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
   const sub = overview?.subscription
   const usage = overview?.usage ?? planOptions?.usage
   const planFeatures = overview?.planFeatures
+  const billingRequest = overview?.billingRequest
   const invoices = overview?.invoices ?? []
   const isFreeTrial = planFeatures?.isFreeTrial || sub?.planId === 'free_trial'
   const surveyLimit = sub?.maxSurveys ?? planFeatures?.maxSurveys
   const showSurveyUsage = surveyLimit != null && usage
+  const canRequestCancel = sub && sub.status !== 'canceled'
+    && !(billingRequest?.type === 'cancel')
 
   const body = loading ? (
     <InlineLoader label="Loading billing…" />
@@ -104,6 +152,24 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
         <p className="text-sm text-brand-700 bg-brand-50 border border-brand-100 rounded-xl px-4 py-3">
           {AUTH_BILLING.trialBanner}
         </p>
+      )}
+
+      {billingRequest && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="text-sm text-amber-900 flex-1">
+            {billingRequest.type === 'cancel'
+              ? AUTH_BILLING.requestPendingCancel
+              : AUTH_BILLING.requestPendingChange(billingRequest.targetPlanName || 'a plan')}
+          </p>
+          <button
+            type="button"
+            disabled={changing}
+            onClick={withdrawRequest}
+            className="text-xs font-semibold text-amber-800 hover:text-amber-950 border border-amber-300 bg-white rounded-lg px-3 py-1.5 disabled:opacity-60 shrink-0"
+          >
+            {AUTH_BILLING.requestWithdraw}
+          </button>
+        </div>
       )}
 
       {sub && (
@@ -148,6 +214,23 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
         changing={changing}
         onSelectPlan={handleSelectPlan}
       />
+
+      {canRequestCancel && (
+        <div className="rounded-xl border border-ink-100 px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-ink-800">{AUTH_BILLING.requestCancel}</p>
+            <p className="text-xs text-ink-400 mt-0.5">{AUTH_BILLING.requestCancelHint}</p>
+          </div>
+          <button
+            type="button"
+            disabled={changing}
+            onClick={() => setRequestDialog({ type: 'cancel' })}
+            className="text-xs font-semibold text-ink-700 border border-ink-200 hover:bg-ink-50 rounded-lg px-3 py-1.5 disabled:opacity-60 shrink-0"
+          >
+            {AUTH_BILLING.requestCancel}
+          </button>
+        </div>
+      )}
 
       <div>
         <h3 className="text-sm font-semibold text-ink-800 mb-3">{AUTH_BILLING.invoices}</h3>
@@ -199,6 +282,16 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
           {body}
         </Modal>
       )}
+
+      <BillingRequestConfirmDialog
+        key={requestDialog ? `${requestDialog.type}-${requestDialog.option?.planId || 'cancel'}` : 'closed'}
+        open={Boolean(requestDialog)}
+        type={requestDialog?.type}
+        option={requestDialog?.option}
+        changing={changing}
+        onCancel={() => setRequestDialog(null)}
+        onConfirm={submitBillingRequest}
+      />
 
       <DowngradeConfirmDialog
         option={pendingDowngrade}

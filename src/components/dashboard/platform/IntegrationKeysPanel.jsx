@@ -10,6 +10,7 @@ import { CopyButton, InlineLoader } from '@/components/ui'
 export function IntegrationKeysPanel({ embedded = false }) {
   const [keys, setKeys] = useState([])
   const [allowed, setAllowed] = useState(true)
+  const [blockedReason, setBlockedReason] = useState('')
   const [loading, setLoading] = useState(true)
   const [newKey, setNewKey] = useState(null)
   const [name, setName] = useState('Claude MCP')
@@ -20,10 +21,13 @@ export function IntegrationKeysPanel({ embedded = false }) {
     setLoading(true)
     try {
       const data = await listIntegrationKeys()
-      setAllowed(data.allowed !== false)
+      const ok = data.allowed !== false
+      setAllowed(ok)
+      setBlockedReason(ok ? '' : (data.error || 'Integration keys are available on Enterprise plans.'))
       setKeys(data.keys || [])
-    } catch {
+    } catch (err) {
       setAllowed(false)
+      setBlockedReason(err.message || 'Could not load integration keys.')
       setKeys([])
     } finally {
       setLoading(false)
@@ -59,7 +63,9 @@ export function IntegrationKeysPanel({ embedded = false }) {
     return (
       <div className={embedded ? '' : 'p-6'}>
         {!embedded && <h2 className="text-lg font-bold text-ink-800 mb-2">Integration keys</h2>}
-        <p className="text-sm text-ink-500">Integration keys are available on Enterprise plans.</p>
+        <p className="text-sm text-ink-500">
+          {blockedReason || 'Integration keys are available on Enterprise plans.'}
+        </p>
       </div>
     )
   }

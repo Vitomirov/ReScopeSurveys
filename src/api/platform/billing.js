@@ -30,6 +30,19 @@ export async function changeSubscriptionPlan(planId) {
   })
 }
 
+export async function createBillingRequest(body) {
+  return apiFetch('/api/billing/requests', {
+    method: 'POST',
+    body,
+  })
+}
+
+export async function withdrawBillingRequest() {
+  return apiFetch('/api/billing/requests', {
+    method: 'DELETE',
+  })
+}
+
 export async function initDomainVerification() {
   return apiFetch('/api/billing/domain-verification/init', { method: 'POST' })
 }
