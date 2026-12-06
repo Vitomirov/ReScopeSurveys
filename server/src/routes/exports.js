@@ -27,6 +27,11 @@ function serializeExport(row) {
 }
 
 export async function registerExportRoutes(app) {
+  app.get('/api/surveys/exports/capabilities', async (request) => {
+    const gate = await assertEmailExportAllowed(app.prisma, request.organizationId)
+    return { emailExport: gate.ok }
+  })
+
   app.get('/api/surveys/:id/exports/last', async (request, reply) => {
     const survey = await findAccessibleSurvey(
       app.prisma, request, request.params.id, reply, { id: true },
@@ -70,6 +75,12 @@ export async function registerExportRoutes(app) {
       { id: true, organizationId: true, createdById: true, survey: true },
     )
     if (!survey) return
+
+    const orgId = survey.organizationId ?? request.organizationId
+    const gate = await assertEmailExportAllowed(app.prisma, orgId)
+    if (!gate.ok) {
+      return reply.code(403).send({ error: gate.error, code: gate.code })
+    }
 
     if (!assertCanCallEmailExport(reply, {
       userId: request.auth.userId,

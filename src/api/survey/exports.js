@@ -3,6 +3,10 @@ import { useApi } from '@/config/api'
 import { notifyAuthInvalidated } from '@/api/auth/authEvents'
 import { AUTH_ERRORS } from '@/constants/auth/authCopy'
 
+export async function fetchExportCapabilities() {
+  return apiFetch('/api/surveys/exports/capabilities')
+}
+
 export async function fetchLastExport(surveyId) {
   return apiFetch(`/api/surveys/${encodeURIComponent(surveyId)}/exports/last`)
 }

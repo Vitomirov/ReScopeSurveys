@@ -10,6 +10,7 @@ import { ownerFromSurvey } from '../lib/auth/surveyOwner.js'
 import { isAdmin } from '../lib/auth/authz.js'
 import { countNewForSurveysDb } from '../lib/notifications/responseNotifications.js'
 import { canCallEmailExport, normalizeExportCallers } from '../../../shared/exportCallers.js'
+import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 
 function surveyMeta(row, questionCount = 0, { clients = [], topics = [], surveyTypes = [] } = {}) {
   const survey = row.survey
@@ -164,12 +165,15 @@ export async function registerDashboardRoutes(app) {
       _count: g._count._all,
     })))
 
+    const emailGate = await assertEmailExportAllowed(app.prisma, orgId)
+    const orgEmailExport = emailGate.ok
+
     const payload = {
       surveys: rows.map(row => {
         const neu = newMap[row.id] || { newCount: 0, latestAt: null }
         return {
           ...surveyMeta(row, row.questionCount ?? 0, { clients, topics, surveyTypes }),
-          canEmailExport: canCallEmailExport({
+          canEmailExport: orgEmailExport && canCallEmailExport({
             userId,
             role: request.auth.role,
             createdById: row.createdById,

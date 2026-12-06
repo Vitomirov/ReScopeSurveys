@@ -89,6 +89,7 @@ export function planFeatureSummary(planId) {
     customDomain: canUseCustomDomain(resolved),
     brandLock: canEnforceBrandLock(resolved),
     surveyImport: canUseSurveyImport(resolved),
+    emailExport: canUseEmailExport(resolved),
     embedOriginLimit: embedOriginLimit(resolved),
     maxSurveys: maxSurveys(resolved),
     isFreeTrial: isFreeTrialPlan(resolved),

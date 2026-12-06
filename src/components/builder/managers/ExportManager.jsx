@@ -16,6 +16,7 @@ import {
 } from '@/api/survey/responses'
 import {
   fetchLastExport, recordExportApi, emailSinceLastExport, emailExportResultMessage,
+  fetchExportCapabilities,
 } from '@/api/survey/exports'
 import { fetchUsers } from '@/api/platform/platform'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
@@ -128,7 +129,7 @@ function ExportFiltersBar({
   exportCallers,
   onExportCallersChange,
   orgUsers,
-  canEditCallers,
+  showExportCallers,
 }) {
   const allStatuses = ['complete', 'terminated', 'partial', 'dnc']
   const datePreset = getDatePreset(filters)
@@ -277,7 +278,7 @@ function ExportFiltersBar({
         )}
       </div>
 
-      {canEditCallers && (
+      {showExportCallers && (
         <div className="rounded-xl border border-ink-200 bg-white p-3.5 space-y-2">
           <div className="flex items-center gap-2">
             <Users size={14} className="text-ink-500 shrink-0" />
@@ -474,6 +475,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
   const [confirmClear, setConfirmClear] = useState(false)
   const [orgUsers, setOrgUsers] = useState([])
   const [defaultedSinceExport, setDefaultedSinceExport] = useState(false)
+  const [planEmailExport, setPlanEmailExport] = useState(false)
 
   const exportCallers = useMemo(
     () => normalizeExportCallers(survey?.settings?.exportCallers),
@@ -506,13 +508,22 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
   }, [useApi, loadApiResponses, tick])
 
   useEffect(() => {
-    if (!canEditCallers) return
+    if (!useApi) return
+    fetchExportCapabilities()
+      .then(data => setPlanEmailExport(Boolean(data?.emailExport)))
+      .catch(() => setPlanEmailExport(false))
+  }, [])
+
+  const showExportCallers = canEditCallers && planEmailExport
+
+  useEffect(() => {
+    if (!showExportCallers) return
     let alive = true
     fetchUsers()
       .then(users => { if (alive) setOrgUsers(users || []) })
       .catch(() => { if (alive) setOrgUsers([]) })
     return () => { alive = false }
-  }, [canEditCallers])
+  }, [showExportCallers])
 
   const localResponses = useMemo(() => loadResponses(surveyId), [surveyId, tick])
   const allResponses   = useApi ? apiResponses : localResponses
@@ -668,7 +679,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
           exportCallers={exportCallers}
           onExportCallersChange={handleExportCallersChange}
           orgUsers={orgUsers}
-          canEditCallers={canEditCallers}
+          showExportCallers={showExportCallers}
         />
 
         <div className="flex-1 overflow-y-auto flex flex-col min-h-0">
@@ -751,7 +762,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-              {useApi && (
+              {useApi && planEmailExport && (
                 <button
                   type="button"
                   onClick={handleEmailExport}
