@@ -13,6 +13,7 @@ import {
   runEmailExport,
 } from '../lib/exports/runEmailExport.js'
 import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
+import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 import { csvFilename } from '../../../shared/csv/csvFilename.js'
 import { normalizeExportCallers } from '../../../shared/exportCallers.js'
 
@@ -23,10 +24,6 @@ function serializeExport(row) {
     timestamp: row.exportedAt.toISOString(),
     rowCount: row.rowCount,
   }
-}
-
-function exportCallersFromSurvey(surveyJson) {
-  return normalizeExportCallers(surveyJson?.settings?.exportCallers)
 }
 
 export async function registerExportRoutes(app) {
@@ -78,7 +75,7 @@ export async function registerExportRoutes(app) {
       userId: request.auth.userId,
       role: request.auth.role,
       createdById: survey.createdById,
-      exportCallers: exportCallersFromSurvey(survey.survey),
+      exportCallers: normalizeExportCallers(survey.survey?.settings?.exportCallers),
     })) return
 
     const { statuses } = request.body ?? {}

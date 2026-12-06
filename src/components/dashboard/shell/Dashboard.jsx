@@ -86,53 +86,58 @@ function ResponsesCount({
     return <span className="text-xs text-ink-300">No data</span>
   }
 
-  const emailBtn = newCount > 0 && canEmailExport && onEmailExport ? (
-    <button
-      type="button"
-      title="Email new responses since last export"
-      disabled={emailing}
-      onClick={(e) => { e.stopPropagation(); onEmailExport() }}
-      className="inline-flex items-center justify-center p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 focus-ring"
-    >
-      {emailing
-        ? <Loader2 size={13} className="animate-spin" />
-        : <Mail size={13} />
-      }
-    </button>
-  ) : null
-
   if (newCount > 0) {
-    if (compact) {
-      return (
-        <div className="inline-flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
-            className="inline-flex items-center gap-1.5 bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-brand-100/80 focus-ring"
-          >
-            {total > 0 && (
-              <>
-                <strong className="text-ink-700">{total}</strong>
-                <span>responses ·</span>
-              </>
-            )}
-            <span className="text-brand-700 font-semibold">{newCount} New</span>
-          </button>
-          {emailBtn}
-        </div>
-      )
-    }
+    const showMail = Boolean(canEmailExport && onEmailExport)
+    const iconSize = compact ? 13 : 14
     return (
-      <div className="inline-flex items-center gap-1.5">
+      <div
+        className={`inline-flex items-stretch rounded-lg border border-brand-200 bg-brand-50 overflow-hidden ${compact ? 'text-xs' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
-          className="inline-flex flex-col items-start bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 hover:bg-brand-100/80 focus-ring"
+          onClick={() => onOpenNew?.()}
+          title="Open export"
+          className={`px-2 py-1 hover:bg-brand-100/80 focus-ring ${
+            compact
+              ? 'inline-flex items-center gap-1.5 text-ink-500'
+              : 'inline-flex flex-col items-start'
+          }`}
         >
-          <span className="text-sm font-bold text-ink-700">{total}</span>
-          <span className="text-xs text-brand-700 font-semibold">{newCount} New</span>
+          {compact ? (
+            <>
+              {total > 0 && (
+                <>
+                  <strong className="text-ink-700">{total}</strong>
+                  <span>responses ·</span>
+                </>
+              )}
+              <span className="text-brand-700 font-semibold">{newCount} New</span>
+            </>
+          ) : (
+            <>
+              <span className="text-sm font-bold text-ink-700">{total}</span>
+              <span className="text-xs text-brand-700 font-semibold">{newCount} New</span>
+            </>
+          )}
         </button>
-        {emailBtn}
+        {showMail && (
+          <button
+            type="button"
+            disabled={emailing}
+            onClick={() => onEmailExport()}
+            title="Email new responses since last export"
+            aria-label="Email new responses"
+            className={`inline-flex items-center justify-center border-l border-brand-200 text-brand-700 hover:bg-brand-100/80 disabled:opacity-50 focus-ring ${
+              compact ? 'px-2' : 'px-2.5'
+            }`}
+          >
+            {emailing
+              ? <Loader2 size={iconSize} className="animate-spin" />
+              : <Mail size={iconSize} strokeWidth={2} />
+            }
+          </button>
+        )}
       </div>
     )
   }
@@ -472,16 +477,16 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
 
   const tableColumns = useMemo(() => {
     const cols = [
-      { field: 'code',      label: 'Code',         w: 'w-28' },
-      { field: 'title',     label: 'Survey',       w: 'flex-1' },
+      { field: 'code',      label: 'Code',         w: 'w-24' },
+      { field: 'title',     label: 'Survey',       w: 'w-[28%]' },
       { field: 'status',    label: 'Status',       w: 'w-24' },
-      { field: 'client',    label: 'Client',       w: 'w-24' },
-      { field: null,        label: 'Topic / Type', w: 'w-36' },
+      { field: 'client',    label: 'Client',       w: 'w-28' },
+      { field: null,        label: 'Topic / Type', w: 'w-32' },
     ]
-    if (isAdmin) cols.push({ field: 'owner', label: 'Created by', w: 'w-30' })
+    if (isAdmin) cols.push({ field: 'owner', label: 'Created by', w: 'w-36 whitespace-nowrap' })
     cols.push(
-      { field: 'responses', label: 'Responses',    w: 'w-28' },
-      { field: 'updatedAt', label: 'Modified',     w: 'w-28' },
+      { field: 'responses', label: 'Responses',    w: 'w-32 whitespace-nowrap' },
+      { field: 'updatedAt', label: 'Modified',     w: 'w-24 whitespace-nowrap' },
       { field: null,        label: '',              w: 'w-10' },
     )
     return cols
@@ -507,6 +512,12 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
       setEmailingSurveyId(null)
     }
   }, [toast, refresh])
+
+  const emailChipProps = useCallback((entry, surveyId) => ({
+    canEmailExport: useApi && entry.canEmailExport,
+    emailing: emailingSurveyId === surveyId,
+    onEmailExport: () => handleEmailExport(entry),
+  }), [emailingSurveyId, handleEmailExport])
 
   const handleDuplicate = async (id) => {
     if (!useApi) {
@@ -831,9 +842,7 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                               newCount={newCount}
                               compact
                               onOpenNew={() => handleOpenExport(entry)}
-                              canEmailExport={useApi && entry.canEmailExport}
-                              emailing={emailingSurveyId === sv.id}
-                              onEmailExport={() => handleEmailExport(entry)}
+                              {...emailChipProps(entry, sv.id)}
                             />
                             <span className="flex items-center gap-1">
                               <Clock size={11} className="text-ink-300" />
@@ -858,7 +867,7 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
 
             {/* Desktop table */}
             <div className="hidden md:block card overflow-x-auto">
-            <table className="w-full text-sm min-w-[720px]">
+            <table className="w-full table-fixed text-sm min-w-[720px]">
               <thead>
                 <tr className="border-b border-ink-100 bg-ink-50/60">
                   {tableColumns.map((col, i) => (
@@ -904,13 +913,13 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                         </span>
                       </td>
 
-                      {/* Title + internal name */}
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-ink-800 truncate max-w-xs">
+                      {/* Title + internal name — absorbs leftover width */}
+                      <td className="px-4 py-3 min-w-0">
+                        <p className="font-semibold text-ink-800 truncate">
                           {sv.title || DEFAULT_SURVEY_TITLE}
                         </p>
                         {sv.internalName && (
-                          <p className="text-xs text-ink-400 truncate max-w-xs mt-0.5">
+                          <p className="text-xs text-ink-400 truncate mt-0.5">
                             {sv.internalName}
                           </p>
                         )}
@@ -945,26 +954,24 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                       </td>
 
                       {isAdmin && (
-                        <td className="px-4 py-3 text-xs text-ink-600">
+                        <td className="px-4 py-3 text-xs text-ink-600 whitespace-nowrap">
                           {entry.ownerName || <span className="text-ink-300">—</span>}
                         </td>
                       )}
 
                       {/* Responses */}
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <ResponsesCount
                           total={rc.total}
                           complete={rc.complete}
                           newCount={newCount}
                           onOpenNew={() => handleOpenExport(entry)}
-                          canEmailExport={useApi && entry.canEmailExport}
-                          emailing={emailingSurveyId === sv.id}
-                          onEmailExport={() => handleEmailExport(entry)}
+                          {...emailChipProps(entry, sv.id)}
                         />
                       </td>
 
                       {/* Modified */}
-                      <td className="px-4 py-3 text-xs text-ink-500">
+                      <td className="px-4 py-3 text-xs text-ink-500 whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <Clock size={11} className="text-ink-300" />
                           {fmtDate(sv.updatedAt)}

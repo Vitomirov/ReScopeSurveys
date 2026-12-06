@@ -70,6 +70,7 @@ export const PLAN_CATALOG = {
       'Unlimited surveys',
       '100 seats',
       'Custom survey domain',
+      'Automated email exports',
       'Brand lock & priority support',
     ],
     marketingDescription: 'For larger agencies with custom workflow needs.',

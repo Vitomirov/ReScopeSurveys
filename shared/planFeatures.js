@@ -59,6 +59,11 @@ export function canUseSurveyImport(planId) {
   return isEnterprisePlan(planId)
 }
 
+/** Automated since-last-export email (list CTA / Export Manager) — enterprise only. */
+export function canUseEmailExport(planId) {
+  return isEnterprisePlan(planId)
+}
+
 /** Max embed origins per plan (enterprise = unlimited represented as null). */
 export function embedOriginLimit(planId) {
   if (isEnterprisePlan(planId)) return null
