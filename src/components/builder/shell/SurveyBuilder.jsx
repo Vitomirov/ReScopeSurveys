@@ -14,7 +14,13 @@ import { ImportReviewBanner } from '@/components/builder/import/ImportReviewBann
 
 const SurveyPreview = lazy(() => import('@/components/taker/SurveyPreview.jsx'))
 
-export function SurveyBuilder({ initialState, initialRevision = null, onBackToDashboard, openExport = false }) {
+export function SurveyBuilder({
+  initialState,
+  initialRevision = null,
+  onBackToDashboard,
+  openExport = false,
+  session = null,
+}) {
   const builder = useSurveyBuilder({ initialState, initialRevision, openExport })
   const [showImportQuestions, setShowImportQuestions] = useState(false)
   const [canImport, setCanImport] = useState(false)
@@ -111,6 +117,12 @@ export function SurveyBuilder({ initialState, initialRevision = null, onBackToDa
         items={builder.state.items}
         onCloseTest={() => builder.setShowTest(false)}
         onCloseExport={() => builder.setShowExport(false)}
+        onSetSurveySetting={(key, value) => builder.dispatch({
+          type: 'SET_SURVEY_SETTING',
+          key,
+          value,
+        })}
+        session={session}
       />
 
       <ImportQuestionsModal

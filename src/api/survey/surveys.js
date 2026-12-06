@@ -66,6 +66,7 @@ export function metaToLibraryEntry(meta) {
     stats: meta.stats ?? { total: 0, complete: 0, terminated: 0, partial: 0, newSinceExport: 0, latestNewAt: null },
     ownerId:   meta.ownerId ?? null,
     ownerName: meta.ownerName ?? '',
+    canEmailExport: Boolean(meta.canEmailExport),
   }
 }
 

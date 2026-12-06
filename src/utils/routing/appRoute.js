@@ -11,6 +11,7 @@
 //   #/verify-email?token=…        confirm email address (emailed link)
 //   #/builder/:id     edit (unknown id = new draft)
 //   #/builder/:id?export=1  edit and open Export Manager (notification deep link)
+//   #/export-download?surveyId=&exportId=  authenticated CSV download from email
 //   #/preview/:id     preview
 //   #/take/:id        public taker — no auth
 //   #/embed/:id       embedded taker — no auth, minimal chrome
@@ -36,10 +37,12 @@ const DASHBOARD = {
   isEmbed: false,
   openExport: false,
   signupPlanId: null,
+  surveyId: null,
+  exportId: null,
 }
 const VIEWS     = ['builder', 'preview', 'take', 'embed']
 const PUBLIC_APP_VIEWS = ['home', 'login', 'signup', ...ACCOUNT_LINK_VIEWS]
-const APP_ONLY_VIEWS = ['login', 'signup', 'dashboard', 'builder', 'preview', ...ACCOUNT_LINK_VIEWS]
+const APP_ONLY_VIEWS = ['login', 'signup', 'dashboard', 'builder', 'preview', 'export-download', ...ACCOUNT_LINK_VIEWS]
 const PUBLIC_APP_HASH = new RegExp(`^#\\/(${PUBLIC_APP_VIEWS.join('|')})$`)
 
 /** Views reached from an emailed one-time link (token in the hash query). */
@@ -105,17 +108,47 @@ function wantsExport(hash = '') {
   return hashQuery(hash).get('export') === '1'
 }
 
+function parseExportDownload(hash = '') {
+  if (hashPath(hash) !== '#/export-download') return null
+  const query = hashQuery(hash)
+  return {
+    view: 'export-download',
+    id: null,
+    byPath: false,
+    clientDomain: null,
+    isEmbed: false,
+    openExport: false,
+    signupPlanId: null,
+    surveyId: query.get('surveyId') || null,
+    exportId: query.get('exportId') || null,
+    token: null,
+  }
+}
+
 export function parseRoute(hash = window.location.hash, pathname = window.location.pathname) {
+  const exportDownload = parseExportDownload(hash)
+  if (exportDownload) return exportDownload
+
   const publicView = parsePublicAppHash(hash)
   if (publicView) return publicView
 
   const openExport = wantsExport(hash)
   const [, view, id] = hashPath(hash).match(/^#\/([a-z]+)\/([^/]+)$/) || []
   if (view === 'embed') {
-    return { view: 'take', id, byPath: false, clientDomain: null, isEmbed: true, openExport: false, signupPlanId: null }
+    return { view: 'take', id, byPath: false, clientDomain: null, isEmbed: true, openExport: false, signupPlanId: null, surveyId: null, exportId: null }
   }
   if (VIEWS.includes(view)) {
-    return { view, id, byPath: false, clientDomain: null, isEmbed: false, openExport: view === 'builder' && openExport, signupPlanId: null }
+    return {
+      view,
+      id,
+      byPath: false,
+      clientDomain: null,
+      isEmbed: false,
+      openExport: view === 'builder' && openExport,
+      signupPlanId: null,
+      surveyId: null,
+      exportId: null,
+    }
   }
 
   const clientDomain = parseSurveyHost(window.location.hostname)

@@ -11,6 +11,7 @@ import { validateCompleteAnswers } from '../lib/survey/response/completeValidati
 import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { appendAudit } from '../lib/audit.js'
 import { resolveWriteKey } from '../lib/survey/response/responseWriteKey.js'
+import { rowToEntry } from '../lib/survey/response/rowToEntry.js'
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
@@ -35,21 +36,6 @@ function hasUnknownQuestionIds(entry, surveyItems) {
     }
   }
   return false
-}
-
-function rowToEntry(row) {
-  const payload = row.payload && typeof row.payload === 'object' ? row.payload : {}
-  return {
-    id:           row.id,
-    surveyId:     row.surveyId,
-    timestamp:    row.timestamp.toISOString(),
-    status:       row.status,
-    pageReached:  payload.pageReached ?? 0,
-    responses:    payload.responses ?? {},
-    companions:   payload.companions ?? {},
-    terminatedBy: payload.terminatedBy ?? null,
-    fingerprint:  payload.fingerprint ?? null,
-  }
 }
 
 function entryToDbFields(entry, surveyId, organizationId) {

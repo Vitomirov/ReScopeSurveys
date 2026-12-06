@@ -1,8 +1,8 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import {
-  X, Download, Filter, Clock, CheckCircle2, XCircle, Loader2,
-  Trash2, AlertTriangle, RefreshCw, ChevronDown, ChevronUp,
-  Calendar, BarChart3,
+  X, Download, Filter, Clock, Loader2,
+  Trash2, RefreshCw, ChevronDown, ChevronUp,
+  Calendar, BarChart3, Mail, Users,
 } from 'lucide-react'
 import {
   loadResponses, loadExportHistory, recordExport,
@@ -14,9 +14,15 @@ import {
   fetchAllResponses, fetchResponseStats, fetchResponsesPage,
   deleteResponseApi, clearResponsesApi,
 } from '@/api/survey/responses'
-import { fetchLastExport, recordExportApi } from '@/api/survey/exports'
+import {
+  fetchLastExport, recordExportApi, emailSinceLastExport, emailExportResultMessage,
+} from '@/api/survey/exports'
+import { fetchUsers } from '@/api/platform/platform'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@/utils/csv/formatAnswer'
+import { normalizeExportCallers } from '@shared/exportCallers.js'
+import { useToast } from '@/components/ui'
+import { canManageUsers } from '@/utils/platform/permissions'
 
 const STATUS_META = {
   complete:   { label: 'Complete',    color: 'text-emerald-700 bg-emerald-100 border-emerald-200' },
@@ -114,7 +120,15 @@ function describeDateFilter(filters) {
 }
 
 // ─── Filters panel ─────────────────────────────────────────────────────────
-function ExportFiltersBar({ filters, setFilters, lastExport }) {
+function ExportFiltersBar({
+  filters,
+  setFilters,
+  lastExport,
+  exportCallers,
+  onExportCallersChange,
+  orgUsers,
+  canEditCallers,
+}) {
   const allStatuses = ['complete', 'terminated', 'partial', 'dnc']
   const datePreset = getDatePreset(filters)
   const dateSummary = describeDateFilter(filters)
@@ -135,6 +149,14 @@ function ExportFiltersBar({ filters, setFilters, lastExport }) {
 
   const clearDateFilter = () =>
     setFilters(f => ({ ...f, dateFrom: '', dateTo: '', sinceLastExport: null }))
+
+  const toggleCaller = (userId) => {
+    if (!onExportCallersChange) return
+    const next = exportCallers.includes(userId)
+      ? exportCallers.filter(id => id !== userId)
+      : [...exportCallers, userId]
+    onExportCallersChange(normalizeExportCallers(next))
+  }
 
   return (
     <div className="px-5 py-4 bg-ink-50/80 border-b border-ink-100 space-y-4 shrink-0">
@@ -253,6 +275,43 @@ function ExportFiltersBar({ filters, setFilters, lastExport }) {
           </div>
         )}
       </div>
+
+      {canEditCallers && (
+        <div className="rounded-xl border border-ink-200 bg-white p-3.5 space-y-2">
+          <div className="flex items-center gap-2">
+            <Users size={14} className="text-ink-500 shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-ink-800">Email export callers</p>
+              <p className="text-xs text-ink-400">
+                Admins and the survey creator can always email exports. Add employees who may use the list CTA.
+              </p>
+            </div>
+          </div>
+          {!orgUsers.length ? (
+            <p className="text-xs text-ink-400">Loading team…</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+              {orgUsers.map(u => {
+                const sel = exportCallers.includes(u.id)
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => toggleCaller(u.id)}
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-all ${
+                      sel
+                        ? 'border-brand-500 bg-brand-50 text-brand-800'
+                        : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300'
+                    }`}
+                  >
+                    {u.name || u.email}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {hasActiveFilters(filters) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -392,8 +451,10 @@ function ExportHistory({ history }) {
 }
 
 // ─── Main ExportManager ─────────────────────────────────────────────────────
-export function ExportManager({ survey, items, onClose }) {
+export function ExportManager({ survey, items, onClose, onSetSurveySetting, session = null }) {
   const surveyId = survey?.id
+  const { toast } = useToast()
+  const canEditCallers = useApi && canManageUsers(session)
 
   const [filters, setFilters] = useState({
     statuses: [],
@@ -408,7 +469,15 @@ export function ExportManager({ survey, items, onClose }) {
   const [responsesLoading, setResponsesLoading] = useState(useApi)
   const [showHistory, setShowHistory] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [isEmailing, setIsEmailing] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [orgUsers, setOrgUsers] = useState([])
+  const [defaultedSinceExport, setDefaultedSinceExport] = useState(false)
+
+  const exportCallers = useMemo(
+    () => normalizeExportCallers(survey?.settings?.exportCallers),
+    [survey?.settings?.exportCallers],
+  )
 
   const refresh = () => setTick(t => t + 1)
 
@@ -435,12 +504,31 @@ export function ExportManager({ survey, items, onClose }) {
     if (useApi) loadApiResponses()
   }, [useApi, loadApiResponses, tick])
 
+  useEffect(() => {
+    if (!canEditCallers) return
+    let alive = true
+    fetchUsers()
+      .then(users => { if (alive) setOrgUsers(users || []) })
+      .catch(() => { if (alive) setOrgUsers([]) })
+    return () => { alive = false }
+  }, [canEditCallers])
+
   const localResponses = useMemo(() => loadResponses(surveyId), [surveyId, tick])
   const allResponses   = useApi ? apiResponses : localResponses
   const exportHistory = useMemo(() => loadExportHistory(surveyId),         [surveyId, tick])
   const localLastExport = useMemo(() => lastExportTimestamp(surveyId),     [surveyId, tick])
   const lastExport    = useApi ? apiLastExport : localLastExport
   const filtered      = useMemo(() => applyFilters(allResponses, filters), [allResponses, filters])
+
+  useEffect(() => {
+    if (defaultedSinceExport || !lastExport) return
+    setFilters(f => ({ ...f, ...applyDatePreset('since-export', lastExport) }))
+    setDefaultedSinceExport(true)
+  }, [lastExport, defaultedSinceExport])
+
+  const handleExportCallersChange = useCallback((next) => {
+    onSetSurveySetting?.('exportCallers', next)
+  }, [onSetSurveySetting])
 
   const filterDescription = () => {
     const parts = []
@@ -493,6 +581,22 @@ export function ExportManager({ survey, items, onClose }) {
       setIsExporting(false)
     }
   }, [filtered, items, survey, surveyId, filters, useApi])
+
+  const handleEmailExport = useCallback(async () => {
+    if (!useApi || !surveyId) return
+    setIsEmailing(true)
+    try {
+      const result = await emailSinceLastExport(surveyId, {
+        statuses: filters.statuses.length ? filters.statuses : undefined,
+      })
+      toast({ message: emailExportResultMessage(result), type: 'success' })
+      refresh()
+    } catch (err) {
+      toast({ message: err.message || 'Could not email export', type: 'error' })
+    } finally {
+      setIsEmailing(false)
+    }
+  }, [useApi, surveyId, filters.statuses, toast])
 
   const handleClearAll = async () => {
     if (useApi) {
@@ -560,6 +664,10 @@ export function ExportManager({ survey, items, onClose }) {
           filters={filters}
           setFilters={setFilters}
           lastExport={lastExport}
+          exportCallers={exportCallers}
+          onExportCallersChange={handleExportCallersChange}
+          orgUsers={orgUsers}
+          canEditCallers={canEditCallers}
         />
 
         <div className="flex-1 overflow-y-auto flex flex-col min-h-0">
@@ -641,16 +749,32 @@ export function ExportManager({ survey, items, onClose }) {
                 {filterDescription()}
               </p>
             </div>
-            <button
-              onClick={handleExport}
-              disabled={!filtered.length || isExporting}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all shrink-0"
-            >
-              {isExporting
-                ? <><Loader2 size={15} className="animate-spin" /> Generating…</>
-                : <><Download size={15} /> Download CSV</>
-              }
-            </button>
+            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
+              {useApi && (
+                <button
+                  type="button"
+                  onClick={handleEmailExport}
+                  disabled={isEmailing || isExporting}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 border border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-semibold px-4 py-2.5 rounded-xl transition-all"
+                >
+                  {isEmailing
+                    ? <><Loader2 size={15} className="animate-spin" /> Emailing…</>
+                    : <><Mail size={15} /> Email new responses</>
+                  }
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={!filtered.length || isExporting || isEmailing}
+                className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
+              >
+                {isExporting
+                  ? <><Loader2 size={15} className="animate-spin" /> Generating…</>
+                  : <><Download size={15} /> Download CSV</>
+                }
+              </button>
+            </div>
           </div>
         </div>
       </div>

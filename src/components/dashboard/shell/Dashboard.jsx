@@ -3,7 +3,7 @@ import {
   Plus, Search, MoreVertical, Settings,
   Copy, Trash2, ExternalLink, ChevronUp, ChevronDown,
   Layers, BarChart3, Clock, CheckCircle2, XCircle,
-  PlayCircle, PauseCircle, Edit3, Eye,
+  PlayCircle, PauseCircle, Edit3, Eye, Mail, Loader2,
 } from 'lucide-react'
 import {
   loadLibrary, deleteSurvey, duplicateSurvey, buildClonedSurvey,
@@ -23,6 +23,7 @@ import {
 } from '@/utils/data/platformStore'
 import { countResponsesForSurveys } from '@/utils/data/responseStore'
 import { resolveClientName, resolveTopicName, resolveSurveyTypeName } from '@/utils/platform/platformResolve'
+import { emailSinceLastExport, emailExportResultMessage } from '@/api/survey/exports'
 import { InlineLoader, useToast } from '@/components/ui'
 import { AppContentShell } from '@/components/shared/layout/AppContentShell.jsx'
 import { AppWorkspaceColumns } from '@/components/shared/layout/AppWorkspaceColumns.jsx'
@@ -71,38 +72,68 @@ function SortIcon({ field, sort }) {
     : <ChevronDown size={12} className="text-brand-500" />
 }
 
-function ResponsesCount({ total, complete, newCount, compact, onOpenNew }) {
+function ResponsesCount({
+  total,
+  complete,
+  newCount,
+  compact,
+  onOpenNew,
+  canEmailExport,
+  emailing,
+  onEmailExport,
+}) {
   if (!(total > 0) && !(newCount > 0)) {
     return <span className="text-xs text-ink-300">No data</span>
   }
 
+  const emailBtn = newCount > 0 && canEmailExport && onEmailExport ? (
+    <button
+      type="button"
+      title="Email new responses since last export"
+      disabled={emailing}
+      onClick={(e) => { e.stopPropagation(); onEmailExport() }}
+      className="inline-flex items-center justify-center p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 focus-ring"
+    >
+      {emailing
+        ? <Loader2 size={13} className="animate-spin" />
+        : <Mail size={13} />
+      }
+    </button>
+  ) : null
+
   if (newCount > 0) {
     if (compact) {
       return (
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
-          className="inline-flex items-center gap-1.5 bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-brand-100/80 focus-ring"
-        >
-          {total > 0 && (
-            <>
-              <strong className="text-ink-700">{total}</strong>
-              <span>responses ·</span>
-            </>
-          )}
-          <span className="text-brand-700 font-semibold">{newCount} New</span>
-        </button>
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
+            className="inline-flex items-center gap-1.5 bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-brand-100/80 focus-ring"
+          >
+            {total > 0 && (
+              <>
+                <strong className="text-ink-700">{total}</strong>
+                <span>responses ·</span>
+              </>
+            )}
+            <span className="text-brand-700 font-semibold">{newCount} New</span>
+          </button>
+          {emailBtn}
+        </div>
       )
     }
     return (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
-        className="inline-flex flex-col items-start bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 hover:bg-brand-100/80 focus-ring"
-      >
-        <span className="text-sm font-bold text-ink-700">{total}</span>
-        <span className="text-xs text-brand-700 font-semibold">{newCount} New</span>
-      </button>
+      <div className="inline-flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
+          className="inline-flex flex-col items-start bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 hover:bg-brand-100/80 focus-ring"
+        >
+          <span className="text-sm font-bold text-ink-700">{total}</span>
+          <span className="text-xs text-brand-700 font-semibold">{newCount} New</span>
+        </button>
+        {emailBtn}
+      </div>
     )
   }
 
@@ -274,6 +305,7 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
   const [deleteId, setDeleteId]     = useState(null)
   const [showImport, setShowImport]   = useState(false)
   const [canImport, setCanImport]   = useState(false)
+  const [emailingSurveyId, setEmailingSurveyId] = useState(null)
   const migrateAttemptedRef = useRef(false)
 
   const refresh = useCallback(async ({ allowMigrate = false } = {}) => {
@@ -460,6 +492,21 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
   const handleOpenSurvey    = (entry) => onOpenSurvey(entry.id || entry.survey?.id)
   const handlePreviewSurvey = (entry) => onPreviewSurvey(entry.id || entry.survey?.id)
   const handleOpenExport    = (entry) => onOpenSurvey(entry.id || entry.survey?.id, { export: true })
+
+  const handleEmailExport = useCallback(async (entry) => {
+    const surveyId = entry.id || entry.survey?.id
+    if (!useApi || !surveyId) return
+    setEmailingSurveyId(surveyId)
+    try {
+      const result = await emailSinceLastExport(surveyId)
+      toast({ message: emailExportResultMessage(result), type: 'success' })
+      await refresh()
+    } catch (err) {
+      toast({ message: err.message || 'Could not email export', type: 'error' })
+    } finally {
+      setEmailingSurveyId(null)
+    }
+  }, [toast, refresh])
 
   const handleDuplicate = async (id) => {
     if (!useApi) {
@@ -784,6 +831,9 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                               newCount={newCount}
                               compact
                               onOpenNew={() => handleOpenExport(entry)}
+                              canEmailExport={useApi && entry.canEmailExport}
+                              emailing={emailingSurveyId === sv.id}
+                              onEmailExport={() => handleEmailExport(entry)}
                             />
                             <span className="flex items-center gap-1">
                               <Clock size={11} className="text-ink-300" />
@@ -907,6 +957,9 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                           complete={rc.complete}
                           newCount={newCount}
                           onOpenNew={() => handleOpenExport(entry)}
+                          canEmailExport={useApi && entry.canEmailExport}
+                          emailing={emailingSurveyId === sv.id}
+                          onEmailExport={() => handleEmailExport(entry)}
                         />
                       </td>
 
