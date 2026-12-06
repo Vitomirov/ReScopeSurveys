@@ -12,10 +12,8 @@ import {
   assertCanCallEmailExport,
   runEmailExport,
 } from '../lib/exports/runEmailExport.js'
-import {
-  createSurveyCsvStream,
-  csvFilename,
-} from '../lib/exports/streamSurveyCsv.js'
+import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
+import { csvFilename } from '../../../shared/csv/csvFilename.js'
 import { normalizeExportCallers } from '../../../shared/exportCallers.js'
 
 function serializeExport(row) {

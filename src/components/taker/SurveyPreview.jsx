@@ -3,6 +3,7 @@ import { X, ChevronLeft, ChevronRight, Check, Fingerprint } from 'lucide-react'
 import { buildVisiblePages } from '@/utils/survey/engines/visibilityEngine'
 import { resolvePipingTokens } from '@/utils/survey/questions/piping'
 import { generateCSV, downloadCSV } from '@/utils/csvExport'
+import { surveyFileSlug } from '@shared/csv/csvFilename.js'
 import { saveResponse, newResponseId } from '@/utils/data/responseStore'
 import {
   clearClientWriteKey,
@@ -297,7 +298,7 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
     const entry = buildEntry(status, terminatedByArg)
     if (redirectedTo) entry.redirectedTo = redirectedTo
     const csv = generateCSV(items, [entry], survey)
-    downloadCSV(csv, `${(survey?.title || 'survey').replace(/\s+/g, '_')}_${nameSuffix}.csv`)
+    downloadCSV(csv, `${surveyFileSlug(survey?.title)}_${nameSuffix}.csv`)
   }
 
   const handleChange = (question, val) => {

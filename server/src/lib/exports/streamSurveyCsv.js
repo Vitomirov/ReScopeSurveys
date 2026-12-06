@@ -64,9 +64,3 @@ async function* iterateSurveyCsvChunks(prisma, {
 export function createSurveyCsvStream(prisma, opts) {
   return Readable.from(iterateSurveyCsvChunks(prisma, opts))
 }
-
-export function csvFilename(surveyTitle, exportedAt = new Date()) {
-  const base = String(surveyTitle || 'survey').replace(/\s+/g, '_').replace(/[^\w.-]+/g, '')
-  const day = exportedAt.toISOString().slice(0, 10)
-  return `${base || 'survey'}_${day}.csv`
-}

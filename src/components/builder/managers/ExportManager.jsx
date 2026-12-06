@@ -19,8 +19,9 @@ import {
 } from '@/api/survey/exports'
 import { fetchUsers } from '@/api/platform/platform'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
-import { formatAnswer } from '@/utils/csv/formatAnswer'
+import { formatAnswer } from '@shared/csv/formatAnswer.js'
 import { normalizeExportCallers } from '@shared/exportCallers.js'
+import { csvFilename } from '@shared/csv/csvFilename.js'
 import { useToast } from '@/components/ui'
 import { canManageUsers } from '@/utils/platform/permissions'
 
@@ -551,7 +552,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
           )
         : generateCSV(items, filtered, survey)
       const ts  = new Date().toISOString()
-      const filename = `${(survey?.title || 'survey').replace(/\s+/g, '_')}_${ts.slice(0, 10)}.csv`
+      const filename = csvFilename(survey?.title, ts)
       downloadCSV(csv, filename)
 
       recordExport(surveyId, {
