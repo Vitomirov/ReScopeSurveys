@@ -5,6 +5,7 @@
 import { useApi } from '@/config/api'
 import { apiFetch } from '@/api/client'
 import { AUTH_ERRORS } from '@/constants/auth/authCopy'
+import { validatePassword } from '@shared/passwordPolicy.js'
 import { newPrefixedId } from '@/store/id'
 
 const USERS_KEY   = 'sf_users'
@@ -228,6 +229,8 @@ export function updateProfileLocal(userId, patch) {
     return { ok: false, error: AUTH_ERRORS.usernameTakenSignup }
   }
   if (patch.newPassword) {
+    const passwordCheck = validatePassword(patch.newPassword)
+    if (!passwordCheck.ok) return { ok: false, error: passwordCheck.error }
     if (!patch.currentPassword || patch.currentPassword !== user.password) {
       return { ok: false, error: 'Current password is incorrect.' }
     }

@@ -24,6 +24,7 @@ import { isPlatformOwner } from '@/utils/platform/permissions'
 
 const LoginPage        = lazy(() => import('@/components/auth/pages/LoginPage.jsx'))
 const AccountLinkPage  = lazy(() => import('@/components/auth/pages/AccountLinkPage.jsx'))
+const MustChangePasswordPage = lazy(() => import('@/components/auth/pages/MustChangePasswordPage.jsx'))
 const MarketingPage    = lazy(() => import('@/website/MarketingPage.jsx'))
 const Dashboard        = lazy(() => import('@/components/dashboard/shell/Dashboard.jsx'))
 const PlatformConsole  = lazy(() => import('@/components/dashboard/shell/PlatformConsole.jsx'))
@@ -310,6 +311,18 @@ export default function App() {
     return (
       <Page title="Marketing" label="Loading site…">
         <MarketingPage isAuthenticated={false} />
+      </Page>
+    )
+  }
+
+  if (useApi && session.mustChangePassword) {
+    return (
+      <Page title="Password update" label="Loading…">
+        <MustChangePasswordPage
+          session={session}
+          onSessionUpdate={setSession}
+          onLogout={() => setSession(null)}
+        />
       </Page>
     )
   }

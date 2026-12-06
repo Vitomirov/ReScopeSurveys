@@ -33,7 +33,8 @@ export const AUTH_VALIDATION = {
   websiteRequired:     'Please enter your organization website.',
   nameRequired:        'Please enter your full name.',
   credentialsRequired: 'Please enter an email and password.',
-  passwordMinLength:   'Password must be at least 8 characters.',
+  /** Prefer validatePassword() from @shared/passwordPolicy.js for live checks. */
+  passwordMinLength:   'Password must be at least 12 characters.',
   passwordsMismatch:   'Passwords do not match.',
   loginRequired:       'Please enter both email and password.',
 }
@@ -65,6 +66,10 @@ export const AUTH_ACCOUNT = {
   resetSubtitle:       'Your other devices will be signed out once the new password is saved.',
   resetButton:         'Save new password',
   resetInvalid:        'This reset link is invalid or has expired. Request a new one below.',
+
+  mustChangeTitle:     'Update your password',
+  mustChangeSubtitle:  'We strengthened password requirements to better protect your organization. Choose a new password to continue — your surveys and data are unchanged.',
+  mustChangeButton:    'Save and continue',
 
   inviteTitle:         'Join your team',
   inviteSubtitle:      'Set your name and password to finish creating your account.',

@@ -269,7 +269,15 @@ export async function registerAuthRoutes(app) {
     const { user, organizationId, role, userId } = request.auth
     const extra = await app.prisma.user.findUnique({
       where: { id: userId },
-      select: { avatarUrl: true, emailVerifiedAt: true, canUseBuilder: true, canUsePanel: true, role: true, organizationId: true },
+      select: {
+        avatarUrl: true,
+        emailVerifiedAt: true,
+        mustChangePassword: true,
+        canUseBuilder: true,
+        canUsePanel: true,
+        role: true,
+        organizationId: true,
+      },
     })
     const product = await loadProductSession(app.prisma, {
       role: extra?.role ?? role,
@@ -287,6 +295,7 @@ export async function registerAuthRoutes(app) {
       email:            user.email,
       role,
       emailVerified:    Boolean(extra?.emailVerifiedAt),
+      mustChangePassword: Boolean(extra?.mustChangePassword),
       canUseBuilder:    product.canUseBuilder,
       canUsePanel:      product.canUsePanel,
       panelEnabled:     product.panelEnabled,
@@ -342,6 +351,7 @@ export async function registerAuthRoutes(app) {
         return reply.code(401).send({ error: 'Current password is incorrect.' })
       }
       data.passwordHash = await hashPassword(newPassword)
+      data.mustChangePassword = false
       data.tokenVersion = { increment: 1 }
     }
 

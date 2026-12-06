@@ -3,6 +3,7 @@ import { resetPassword } from '@/api/auth/account'
 import { updateSession } from '@/utils/data/authStore'
 import { nav } from '@/utils/routing/appRoute'
 import { AUTH_ACCOUNT, AUTH_VALIDATION } from '@/constants/auth/authCopy'
+import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
 import { AccountPageShell, FormNotice, PasswordField, SubmitButton } from '@/components/auth/shared/AuthFormParts.jsx'
 
 export function ResetPasswordPage({ token, onLogin, onGoHome }) {
@@ -14,7 +15,8 @@ export function ResetPasswordPage({ token, onLogin, onGoHome }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    if (password.length < 8) { setError(AUTH_VALIDATION.passwordMinLength); return }
+    const passwordCheck = validatePassword(password)
+    if (!passwordCheck.ok) { setError(passwordCheck.error); return }
     if (password !== confirm) { setError(AUTH_VALIDATION.passwordsMismatch); return }
     setLoading(true)
     try {
@@ -48,8 +50,8 @@ export function ResetPasswordPage({ token, onLogin, onGoHome }) {
         <FormNotice>{AUTH_ACCOUNT.resetInvalid}</FormNotice>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          <PasswordField label={AUTH_ACCOUNT.newPassword} value={password} onChange={setPassword} autoFocus />
-          <PasswordField label={AUTH_ACCOUNT.confirmPassword} value={confirm} onChange={setConfirm} placeholder="Re-enter password" />
+          <PasswordField label={AUTH_ACCOUNT.newPassword} value={password} onChange={setPassword} hint={PASSWORD_HINT} autoFocus />
+          <PasswordField label={AUTH_ACCOUNT.confirmPassword} value={confirm} onChange={setConfirm} hint={PASSWORD_HINT} />
           <FormNotice>{error}</FormNotice>
           <SubmitButton loading={loading}>{AUTH_ACCOUNT.resetButton}</SubmitButton>
         </form>

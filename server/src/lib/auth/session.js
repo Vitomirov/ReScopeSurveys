@@ -19,6 +19,7 @@ export function buildSession(user, organizationName = null, product = {}) {
     avatarUrl:        user.avatarUrl || null,
     role:             user.role,
     emailVerified:    Boolean(user.emailVerifiedAt),
+    mustChangePassword: Boolean(user.mustChangePassword),
     canUseBuilder:    product.canUseBuilder !== false,
     canUsePanel:      Boolean(product.canUsePanel),
     panelEnabled:     Boolean(product.panelEnabled),

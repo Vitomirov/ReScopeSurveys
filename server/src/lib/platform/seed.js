@@ -53,6 +53,8 @@ export async function seedDefaultAdmin(prisma) {
       name:           'Admin',
       role:           'admin',
       emailVerifiedAt: new Date(),
+      // Dev seed password is intentionally simple — force a compliant update.
+      mustChangePassword: true,
     },
   })
 
@@ -94,6 +96,7 @@ export async function seedPlatformOwner(prisma) {
       name:           'Platform Owner',
       role:           ROLES.PLATFORM_OWNER,
       emailVerifiedAt: new Date(),
+      mustChangePassword: true,
     },
   })
 

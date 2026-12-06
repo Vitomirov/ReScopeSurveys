@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { acceptInvite, previewInvite } from '@/api/auth/account'
 import { updateSession } from '@/utils/data/authStore'
 import { AUTH_ACCOUNT, AUTH_VALIDATION } from '@/constants/auth/authCopy'
+import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
 import { InlineLoader } from '@/components/ui'
 import { AccountPageShell, Field, FormNotice, PasswordField, SubmitButton } from '@/components/auth/shared/AuthFormParts.jsx'
 
@@ -28,7 +29,8 @@ export function AcceptInvitePage({ token, onLogin, onGoHome }) {
     e.preventDefault()
     setError('')
     if (!name.trim()) { setError(AUTH_VALIDATION.nameRequired); return }
-    if (password.length < 8) { setError(AUTH_VALIDATION.passwordMinLength); return }
+    const passwordCheck = validatePassword(password)
+    if (!passwordCheck.ok) { setError(passwordCheck.error); return }
     if (password !== confirm) { setError(AUTH_VALIDATION.passwordsMismatch); return }
     setLoading(true)
     try {
@@ -66,8 +68,8 @@ export function AcceptInvitePage({ token, onLogin, onGoHome }) {
               className="input-base"
             />
           </Field>
-          <PasswordField label="Password" value={password} onChange={setPassword} />
-          <PasswordField label={AUTH_ACCOUNT.confirmPassword} value={confirm} onChange={setConfirm} placeholder="Re-enter password" />
+          <PasswordField label="Password" value={password} onChange={setPassword} hint={PASSWORD_HINT} />
+          <PasswordField label={AUTH_ACCOUNT.confirmPassword} value={confirm} onChange={setConfirm} hint={PASSWORD_HINT} />
           <FormNotice>{error}</FormNotice>
           <SubmitButton loading={loading}>{AUTH_ACCOUNT.inviteButton}</SubmitButton>
         </form>

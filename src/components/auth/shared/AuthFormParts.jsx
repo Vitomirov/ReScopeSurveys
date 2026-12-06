@@ -39,7 +39,21 @@ export function Field({ label, children }) {
   )
 }
 
-export function PasswordField({ label, value, onChange, placeholder = 'At least 8 characters', autoFocus = false }) {
+/** Same under-field style as organization website on signup. */
+export function FieldHint({ children }) {
+  if (!children) return null
+  return <p className="text-[11px] text-ink-400 mt-1 leading-snug break-words">{children}</p>
+}
+
+export function PasswordField({
+  label,
+  value,
+  onChange,
+  placeholder = '',
+  hint = null,
+  autoFocus = false,
+  autoComplete = 'new-password',
+}) {
   const [show, setShow] = useState(false)
   return (
     <Field label={label}>
@@ -48,7 +62,7 @@ export function PasswordField({ label, value, onChange, placeholder = 'At least 
           type={show ? 'text' : 'password'}
           value={value}
           onChange={e => onChange(e.target.value)}
-          autoComplete="new-password"
+          autoComplete={autoComplete}
           autoFocus={autoFocus}
           placeholder={placeholder}
           className="input-base pr-10"
@@ -62,6 +76,7 @@ export function PasswordField({ label, value, onChange, placeholder = 'At least 
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
       </div>
+      <FieldHint>{hint}</FieldHint>
     </Field>
   )
 }

@@ -63,6 +63,7 @@ export async function registerPasswordResetRoutes(app) {
           where: { id: row.userId },
           data: {
             passwordHash,
+            mustChangePassword: false,
             tokenVersion: { increment: 1 },
             // Completing a reset proves control of the mailbox.
             emailVerifiedAt: new Date(),
