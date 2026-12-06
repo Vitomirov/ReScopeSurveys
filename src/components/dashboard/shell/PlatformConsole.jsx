@@ -107,12 +107,14 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
             ...prev.organization,
             surveyDomain: data.surveyDomain || '',
             billingRequest: data.billingRequest ?? null,
+            trialExpired: Boolean(data.trialExpired),
           },
         }
         onCacheDetail(orgId, next)
         onOrgListPatch(orgId, {
           subscription: data.subscription,
           billingRequest: data.billingRequest ?? null,
+          trialExpired: Boolean(data.trialExpired),
         })
         return next
       })
@@ -240,6 +242,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const accessPending = organization.accessStatus === 'pending'
   const accessRequest = organization.accessRequest || null
   const billingRequest = organization.billingRequest || null
+  const trialExpired = Boolean(organization.trialExpired)
   const panelAvailable = Boolean(
     detail.panelAvailable ?? (subscription?.planId && isEnterprisePlan(subscription.planId)),
   )
@@ -307,6 +310,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
                 ? <StatusPill status={subscription.status} />
                 : null}
             {billingRequest && <StatusPill status="plan_request" />}
+            {trialExpired && <StatusPill status="trial_expired" />}
           </div>
           <p className="text-xs text-ink-400">
             {AUTH_BILLING.orgJoined} {formatDate(organization.createdAt)}
@@ -381,6 +385,13 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
             <CheckCircle2 size={16} />
             {approving ? AUTH_BILLING.approvingOrg : AUTH_BILLING.approveOrg}
           </button>
+        </div>
+      )}
+
+      {trialExpired && (
+        <div className="card p-4 mb-6 border-rose-200 bg-rose-50/40 space-y-2">
+          <h4 className="text-sm font-semibold text-ink-800">{AUTH_BILLING.trialExpiredTitle}</h4>
+          <p className="text-sm text-ink-600 leading-relaxed">{AUTH_BILLING.trialExpiredHint}</p>
         </div>
       )}
 
@@ -808,6 +819,7 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
       if (patch.accessStatus !== undefined) next.accessStatus = patch.accessStatus
       if (patch.accessRequest !== undefined) next.accessRequest = patch.accessRequest
       if (patch.billingRequest !== undefined) next.billingRequest = patch.billingRequest
+      if (patch.trialExpired !== undefined) next.trialExpired = patch.trialExpired
       return next
     }))
   }, [])
@@ -944,6 +956,7 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                     ? <StatusPill status={org.subscription.status} />
                                     : null}
                                 {org.billingRequest && <StatusPill status="plan_request" />}
+                                {org.trialExpired && <StatusPill status="trial_expired" />}
                                 <ChevronRight size={16} className="text-ink-300" />
                               </div>
                             </div>
@@ -984,6 +997,7 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                         ? <StatusPill status={org.subscription.status} />
                                         : <span className="text-ink-300">—</span>}
                                     {org.billingRequest && <StatusPill status="plan_request" />}
+                                    {org.trialExpired && <StatusPill status="trial_expired" />}
                                   </div>
                                 </td>
                                 <td className="px-4 py-3 text-right text-ink-600">{org.userCount}</td>

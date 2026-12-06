@@ -44,6 +44,12 @@ import {
   serializeBillingRequest,
   withBillingRequest,
 } from '../lib/billing/billingRequests.js'
+import {
+  notifyTrialExpiredIfNeeded,
+  readTrialExpiredNotifiedAt,
+  withTrialExpiredNotifiedAt,
+} from '../lib/billing/trialExpiryNotice.js'
+import { isTrialExpired } from '../../../shared/subscriptionEnding.js'
 import { notifyPlatformOwnersOfBillingRequest } from '../lib/auth/accountLinks.js'
 import { deleteOrganization } from '../lib/platform/deleteOrganization.js'
 import { appendAudit } from '../lib/audit.js'
@@ -99,7 +105,7 @@ export async function registerBillingRoutes(app) {
       ensureOrgBilling(app.prisma, orgId),
       app.prisma.organization.findUnique({
         where: { id: orgId },
-        select: { settings: true },
+        select: { id: true, name: true, settings: true },
       }),
       app.prisma.invoice.findMany({
         where: { organizationId: orgId },
@@ -110,13 +116,26 @@ export async function registerBillingRoutes(app) {
       app.prisma.user.count({ where: { organizationId: orgId } }),
     ])
 
+    let settings = org?.settings
+    if (org) {
+      const expiry = await notifyTrialExpiredIfNeeded(app, {
+        organizationId: orgId,
+        organizationName: org.name,
+        settings,
+        subscription,
+        contactName: request.auth.user?.name || null,
+        contactEmail: request.auth.user?.email || null,
+      })
+      settings = expiry.settings
+    }
+
     return {
       subscription: serializeSubscription(subscription),
-      surveyDomain: readEffectiveSurveyDomain(org?.settings, subscription.planId),
-      brandKit: readBrandKit(org?.settings),
-      embedAllowedOrigins: readEmbedAllowedOrigins(org?.settings),
+      surveyDomain: readEffectiveSurveyDomain(settings, subscription.planId),
+      brandKit: readBrandKit(settings),
+      embedAllowedOrigins: readEmbedAllowedOrigins(settings),
       planFeatures: planFeatureSummary(subscription.planId),
-      billingRequest: serializeBillingRequest(org?.settings),
+      billingRequest: serializeBillingRequest(settings),
       usage: {
         surveys: surveyCount,
         users: userCount,
@@ -397,6 +416,7 @@ export async function registerVendorRoutes(app) {
           accessStatus,
           accessRequest: accessRequestFromSettings(org, org.users[0] || null),
           billingRequest: serializeBillingRequest(org.settings),
+          trialExpired: isTrialExpired(org.subscription),
           subscription: org.subscription
             ? serializeSubscription(org.subscription)
             : null,
@@ -425,6 +445,20 @@ export async function registerVendorRoutes(app) {
       subscription = await ensureOrgBilling(app.prisma, org.id)
     }
 
+    let settings = org.settings
+    if (subscription) {
+      const access = accessRequestFromSettings(org, primaryAdmin)
+      const expiry = await notifyTrialExpiredIfNeeded(app, {
+        organizationId: org.id,
+        organizationName: org.name,
+        settings,
+        subscription,
+        contactName: access?.name || primaryAdmin?.name || null,
+        contactEmail: access?.email || primaryAdmin?.email || null,
+      })
+      settings = expiry.settings
+    }
+
     return {
       organization: {
         id:           org.id,
@@ -433,11 +467,12 @@ export async function registerVendorRoutes(app) {
         userCount:    org._count.users,
         surveyCount:  org._count.surveys,
         responseCount: org._count.responses,
-        surveyDomain: readSurveyDomain(org.settings),
+        surveyDomain: readSurveyDomain(settings),
         accessStatus,
         // Always include signup/contact snapshot so approved orgs keep website + email.
-        accessRequest: accessRequestFromSettings(org, primaryAdmin),
-        billingRequest: serializeBillingRequest(org.settings),
+        accessRequest: accessRequestFromSettings({ ...org, settings }, primaryAdmin),
+        billingRequest: serializeBillingRequest(settings),
+        trialExpired: isTrialExpired(subscription),
       },
       users: org.users.map(serializeVendorUser),
       panelAvailable: Boolean(subscription && isEnterprisePlan(subscription.planId)),
@@ -571,6 +606,11 @@ export async function registerVendorRoutes(app) {
       settingsDirty = true
     }
 
+    if (readTrialExpiredNotifiedAt(nextSettings) && !isTrialExpired(updated)) {
+      nextSettings = withTrialExpiredNotifiedAt(nextSettings, null)
+      settingsDirty = true
+    }
+
     if (settingsDirty) {
       await app.prisma.organization.update({
         where: { id: org.id },
@@ -583,6 +623,7 @@ export async function registerVendorRoutes(app) {
       subscription: serializeSubscription(updated),
       surveyDomain: organizationSurveyDomain,
       billingRequest: serializeBillingRequest(nextSettings),
+      trialExpired: isTrialExpired(updated),
     }
   })
 

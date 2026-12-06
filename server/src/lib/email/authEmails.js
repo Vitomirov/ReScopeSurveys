@@ -186,3 +186,30 @@ export function billingRequestEmail({
     footer: 'Open the platform console as the platform owner to update their plan or status after you handle billing offline.',
   })
 }
+
+/** Platform-owner alert when an organization's free trial period has ended. */
+export function trialExpiredEmail({
+  appUrl,
+  organizationName,
+  contactName,
+  contactEmail,
+  planName,
+  periodEnd,
+  notifiedAt,
+}) {
+  return detailEmail({
+    subject: `Trial ended: ${organizationName || 'organization'}`,
+    heading: 'Free trial has ended',
+    intro: `${organizationName || 'An organization'}'s free trial has ended. Review them in the platform console — activate a paid plan after offline billing, or set status to canceled.`,
+    details: [
+      ['Organization', organizationName],
+      ['Contact name', contactName],
+      ['Email', contactEmail],
+      ['Plan', planName || 'Free Trial'],
+      ['Trial ended', periodEnd || '—'],
+      ['Detected at', notifiedAt || '—'],
+    ],
+    link: consoleLink(appUrl),
+    footer: 'Open the platform console as the platform owner to update their subscription status or plan.',
+  })
+}

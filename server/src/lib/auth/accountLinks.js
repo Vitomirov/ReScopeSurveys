@@ -17,6 +17,7 @@ import {
   authLink,
   accessRequestEmail,
   billingRequestEmail,
+  trialExpiredEmail,
   inviteEmail,
   resetPasswordEmail,
   verifyEmail,
@@ -176,5 +177,25 @@ export async function notifyPlatformOwnersOfBillingRequest(app, {
     targetPlanName: targetPlan?.name || null,
     note,
     requestedAt,
+  }))
+}
+
+/** Email every platform owner when an org's free trial has ended. */
+export async function notifyPlatformOwnersOfTrialExpired(app, {
+  organizationName,
+  contactName = null,
+  contactEmail = null,
+  planName = null,
+  periodEnd = null,
+  notifiedAt = null,
+}) {
+  return notifyPlatformOwners(app, trialExpiredEmail({
+    appUrl: app.config.appUrl,
+    organizationName,
+    contactName,
+    contactEmail,
+    planName,
+    periodEnd,
+    notifiedAt,
   }))
 }

@@ -145,7 +145,6 @@ export async function buildPlanChangeOptions(prisma, organizationId) {
           planId,
           plan: serializeCatalogPlan(planId),
           direction: 'current',
-          action: 'current',
           warnings: [],
         }
       }
@@ -167,7 +166,6 @@ function evaluatePlanChangeSync(currentPlanId, targetPlanId) {
     planId: targetPlanId,
     plan: serializeCatalogPlan(targetPlanId),
     direction,
-    action: 'request',
     warnings: direction === 'downgrade' ? downgradeWarnings(currentPlanId, targetPlanId) : [],
   }
 }
