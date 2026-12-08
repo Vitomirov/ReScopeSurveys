@@ -58,7 +58,7 @@ The frontend is a React SPA. The backend is a Fastify API with Prisma and Postgr
 | Layer | Role |
 |-------|------|
 | **Caddy (host)** | Public TLS termination, multi-domain routing, on-demand certificates for enterprise custom domains |
-| **nginx (web container)** | Serves the React build, proxies `/api/` to the API container, applies cache headers and embed CSP via `auth_request` |
+| **nginx (web container)** | Serves the React build, proxies `/api/` to the API container, applies cache headers and embed CSP via `auth_request`. On enterprise custom domains, HTML shell + `/favicon.ico` are proxied to the API for Host-based white-label meta injection |
 
 Caddy is **not** a Docker service. It runs on the Ubuntu host via `systemctl`. Only the web container port is published — and in production it binds to `127.0.0.1` only (`docker-compose.prod.yml`).
 

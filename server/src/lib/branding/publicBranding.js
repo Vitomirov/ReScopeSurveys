@@ -9,10 +9,16 @@ import {
   canUseBrandKit,
   mustShowPlatformBranding,
 } from '../../../../shared/planFeatures.js'
-import { readBrandKit } from '../platform/orgSettings.js'
+import { whiteLabelFaviconHref } from '../../../../shared/whiteLabelMeta.js'
+import { readBrandKit, readBrandFavicon } from '../platform/orgSettings.js'
 
 /** Build effective theme and flags for public taker responses. */
-export function buildPublicBrandingPayload(orgSettings, survey, planId = 'starter') {
+export function buildPublicBrandingPayload(
+  orgSettings,
+  survey,
+  planId = 'starter',
+  { organizationName = null } = {},
+) {
   const orgTheme = readBrandKit(orgSettings)
   const brandingAllowed = canUseBrandKit(planId)
 
@@ -25,9 +31,16 @@ export function buildPublicBrandingPayload(orgSettings, survey, planId = 'starte
     ? (survey?.companyLogo || theme.logoUrl || null)
     : null
 
+  const favicon = brandingAllowed ? readBrandFavicon(orgSettings) : null
+  const faviconHref = favicon?.pngDataUrl
+    ? whiteLabelFaviconHref(favicon.updatedAt)
+    : null
+
   return {
     theme,
     logo,
+    organizationName: organizationName || null,
+    faviconHref,
     canHidePlatformBranding: canHidePlatformBranding(planId),
     mustShowPlatformBranding: mustShowPlatformBranding(planId),
     /** @deprecated Use mustShowPlatformBranding / canHidePlatformBranding */

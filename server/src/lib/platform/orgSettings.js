@@ -22,6 +22,19 @@ export function readBrandKit(settings) {
   return validateBrandTheme(settings.brandKit, { requireAccessible: false }).theme
 }
 
+/** Server-generated Google-compliant favicon (not editable in brand kit UI). */
+export function readBrandFavicon(settings) {
+  const raw = settings?.brandFavicon
+  if (!raw || typeof raw !== 'object') return null
+  const pngDataUrl = typeof raw.pngDataUrl === 'string' ? raw.pngDataUrl : ''
+  if (!/^data:image\/png;base64,/.test(pngDataUrl)) return null
+  return {
+    pngDataUrl,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+    sourceLogoUrl: typeof raw.sourceLogoUrl === 'string' ? raw.sourceLogoUrl : null,
+  }
+}
+
 export function readEmbedAllowedOrigins(settings) {
   if (!settings || !Array.isArray(settings.embedAllowedOrigins)) return []
   return [...new Set(settings.embedAllowedOrigins.map(normalizeEmbedOrigin).filter(Boolean))]
@@ -47,6 +60,7 @@ export function readEffectiveSurveyDomain(settings, planId = 'starter') {
 export function patchOrgSettings(settings, {
   surveyDomain,
   brandKit,
+  brandFavicon,
   embedAllowedOrigins,
   domainVerification,
 } = {}) {
@@ -59,6 +73,14 @@ export function patchOrgSettings(settings, {
   if (brandKit !== undefined) {
     if (brandKit == null) delete next.brandKit
     else next.brandKit = validateBrandTheme(brandKit, { requireAccessible: false }).theme
+  }
+  if (brandFavicon !== undefined) {
+    if (brandFavicon == null) delete next.brandFavicon
+    else {
+      const normalized = readBrandFavicon({ brandFavicon })
+      if (normalized) next.brandFavicon = normalized
+      else delete next.brandFavicon
+    }
   }
   if (embedAllowedOrigins !== undefined) {
     if (!embedAllowedOrigins?.length) delete next.embedAllowedOrigins
