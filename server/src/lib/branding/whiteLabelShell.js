@@ -32,16 +32,17 @@ export function buildWhiteLabelMeta({
   surveyTitle = null,
   settings,
   planId,
+  faviconOverride = null,
 } = {}) {
   const brandName = String(organizationName || '').trim() || 'Survey'
   const title = formatWhiteLabelDocumentTitle({ surveyTitle, brandName })
   const brandingAllowed = canUseBrandKit(planId)
   const theme = brandingAllowed ? readBrandKit(settings) : null
   const logoUrl = brandingAllowed ? (theme?.logoUrl || null) : null
-  const favicon = brandingAllowed ? readBrandFavicon(settings) : null
-  const faviconHref = favicon?.pngDataUrl
-    ? whiteLabelFaviconHref(favicon.updatedAt)
-    : null
+  const favicon = faviconOverride || readBrandFavicon(settings)
+  // Always expose a favicon URL for verified white-label hosts so crawlers
+  // do not keep a previously cached platform icon.
+  const faviconHref = whiteLabelFaviconHref(favicon?.updatedAt)
   const description = surveyTitle
     ? `${surveyTitle} — ${brandName}`
     : brandName
@@ -81,8 +82,8 @@ export function injectWhiteLabelHead(html, meta) {
     tags.push(`<meta property="og:image" content="${ogImage}" />`)
   }
   if (faviconHref) {
-    tags.push(`<link rel="icon" type="image/png" href="${faviconHref}" />`)
-    tags.push(`<link rel="apple-touch-icon" href="${faviconHref}" />`)
+    tags.push(`<link rel="icon" type="image/png" sizes="96x96" href="${faviconHref}" />`)
+    tags.push(`<link rel="apple-touch-icon" sizes="96x96" href="${faviconHref}" />`)
   }
 
   return out.replace(/<\/head>/i, `    ${tags.join('\n    ')}\n  </head>`)

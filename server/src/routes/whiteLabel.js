@@ -7,6 +7,7 @@ import { clientDomainFromRequest, findPublicSurvey } from '../lib/survey/public/
 import { findVerifiedOrgBySurveyDomain } from '../lib/branding/findOrgBySurveyDomain.js'
 import {
   brandFaviconToPngBuffer,
+  generateMonogramFavicon,
   generateSquareFavicon,
 } from '../lib/branding/faviconGenerate.js'
 import {
@@ -68,14 +69,19 @@ async function resolveWhiteLabelOrg(app, request) {
 }
 
 async function ensureOrgFavicon(app, org) {
-  if (!canUseBrandKit(org.planId)) return null
   const existing = readBrandFavicon(org.settings)
   if (existing?.pngDataUrl) return existing
 
-  const theme = readBrandKit(org.settings)
-  if (!theme?.logoUrl) return null
-
-  const generated = await generateSquareFavicon(theme.logoUrl)
+  let generated = null
+  if (canUseBrandKit(org.planId)) {
+    const theme = readBrandKit(org.settings)
+    if (theme?.logoUrl) {
+      generated = await generateSquareFavicon(theme.logoUrl)
+    }
+  }
+  if (!generated) {
+    generated = await generateMonogramFavicon(org.name)
+  }
   if (!generated) return null
 
   const settings = patchOrgSettings(org.settings, { brandFavicon: generated })
@@ -88,13 +94,27 @@ async function ensureOrgFavicon(app, org) {
   return generated
 }
 
+/** Fallback title from slug when the survey row is missing (closed/removed URLs still in Google). */
+function titleFromPublicPath(publicPath) {
+  const base = String(publicPath || '').replace(/-\d{6}$/, '')
+  const words = base.split('-').filter(Boolean)
+  if (!words.length) return null
+  return words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+}
+
 async function surveyTitleForUri(app, org, requestUri, clientDomain) {
   const publicPath = publicPathFromRequestUri(requestUri)
   if (!publicPath) return null
-  const row = await findPublicSurvey(app.prisma, publicPath, clientDomain)
-  if (!row || row.organizationId !== org.id) return null
-  const title = row.survey?.title
-  return typeof title === 'string' && title.trim() ? title.trim() : null
+  try {
+    const row = await findPublicSurvey(app.prisma, publicPath, clientDomain)
+    if (row && row.organizationId === org.id) {
+      const title = row.survey?.title
+      if (typeof title === 'string' && title.trim()) return title.trim()
+    }
+  } catch {
+    // fall through to slug title
+  }
+  return titleFromPublicPath(publicPath)
 }
 
 export async function registerWhiteLabelRoutes(app) {
@@ -119,21 +139,17 @@ export async function registerWhiteLabelRoutes(app) {
         .send(neutralWhiteLabelHtml())
     }
 
-    await ensureOrgFavicon(app, org)
+    const favicon = await ensureOrgFavicon(app, org)
     const clientDomain = clientDomainFromRequest(request)
     const requestUri = originalRequestUri(request)
-    let surveyTitle = null
-    try {
-      surveyTitle = await surveyTitleForUri(app, org, requestUri, clientDomain)
-    } catch (err) {
-      request.log.error(err)
-    }
+    const surveyTitle = await surveyTitleForUri(app, org, requestUri, clientDomain)
 
     const meta = buildWhiteLabelMeta({
       organizationName: org.name,
       surveyTitle,
       settings: org.settings,
       planId: org.planId,
+      faviconOverride: favicon,
     })
 
     try {
@@ -169,8 +185,14 @@ export async function registerWhiteLabelRoutes(app) {
         .send(TRANSPARENT_PNG)
     }
 
-    const favicon = await ensureOrgFavicon(app, org)
-    const png = brandFaviconToPngBuffer(favicon)
+    let favicon = await ensureOrgFavicon(app, org)
+    let png = brandFaviconToPngBuffer(favicon)
+    if (!png) {
+      // Last resort for verified tenants — never serve empty/transparent
+      // (Google keeps the previously cached platform favicon).
+      favicon = await generateMonogramFavicon(org.name)
+      png = brandFaviconToPngBuffer(favicon)
+    }
     if (!png) {
       return reply
         .header('Cache-Control', 'private, no-cache')

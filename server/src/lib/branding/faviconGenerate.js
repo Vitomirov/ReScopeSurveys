@@ -55,6 +55,27 @@ async function loadLogoBuffer(logoUrl) {
   }
 }
 
+function toFaviconRecord(png, sourceLogoUrl) {
+  if (!png?.length) return null
+  return {
+    pngDataUrl: `data:image/png;base64,${png.toString('base64')}`,
+    updatedAt: new Date().toISOString(),
+    sourceLogoUrl: String(sourceLogoUrl || '').slice(0, 2048),
+  }
+}
+
+/** Initials for a monogram favicon (e.g. "Field Scope International" → "FS"). */
+export function brandInitials(brandName) {
+  const parts = String(brandName || '')
+    .trim()
+    .split(/[\s/_-]+/)
+    .map(part => part.replace(/[^a-zA-Z0-9]/g, ''))
+    .filter(Boolean)
+  if (!parts.length) return 'S'
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase() || 'S'
+}
+
 /**
  * Fit logo into a transparent 96×96 square (contain, centered, no crop/distort).
  * @returns {{ pngDataUrl: string, updatedAt: string, sourceLogoUrl: string } | null}
@@ -74,12 +95,28 @@ export async function generateSquareFavicon(logoUrl) {
       .png()
       .toBuffer()
 
-    if (!png?.length) return null
-    return {
-      pngDataUrl: `data:image/png;base64,${png.toString('base64')}`,
-      updatedAt: new Date().toISOString(),
-      sourceLogoUrl: String(logoUrl).slice(0, 2048),
-    }
+    return toFaviconRecord(png, logoUrl)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Google-safe 96×96 monogram when the org has no usable logo yet.
+ * Avoids serving an empty/transparent icon (Google then keeps the old platform favicon).
+ */
+export async function generateMonogramFavicon(brandName) {
+  const initials = brandInitials(brandName)
+  const fontSize = initials.length > 1 ? 42 : 52
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${FAVICON_SIZE}" height="${FAVICON_SIZE}" viewBox="0 0 ${FAVICON_SIZE} ${FAVICON_SIZE}">
+  <rect width="${FAVICON_SIZE}" height="${FAVICON_SIZE}" rx="20" fill="#0f172a"/>
+  <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle"
+    font-family="Arial, Helvetica, sans-serif" font-size="${fontSize}" font-weight="700" fill="#ffffff">${initials}</text>
+</svg>`
+
+  try {
+    const png = await sharp(Buffer.from(svg)).png().toBuffer()
+    return toFaviconRecord(png, `monogram:${initials}`)
   } catch {
     return null
   }
