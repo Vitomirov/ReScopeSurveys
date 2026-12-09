@@ -223,6 +223,22 @@ export function listMarketingPricingPlans() {
   return MARKETING_PRICING_PLAN_IDS.map(marketingPlanCard).filter(Boolean)
 }
 
+/** Dashboard billing — same marketing copy as the public pricing grid. */
+export function planBillingPresentation(planId) {
+  const plan = catalogPlan(planId)
+  if (!plan) return null
+  return {
+    planId: plan.id,
+    name: planDisplayName(planId),
+    description: plan.marketingDescription ?? '',
+    highlights: plan.highlights ?? [],
+    pricingNote: plan.pricingNote ?? '',
+    price: planPriceDisplay(planId),
+    seats: plan.seats,
+    maxSurveys: maxSurveys(planId),
+  }
+}
+
 /** Short copy for signup screen from chosen plan intent. */
 export function signupIntentSummary(planId) {
   const intent = normalizeSignupPlanId(planId)

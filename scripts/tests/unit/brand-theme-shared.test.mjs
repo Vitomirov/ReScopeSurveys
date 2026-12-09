@@ -36,6 +36,7 @@ import {
   PLAN_CATALOG,
   selfServiceTargetPlanIds,
   listMarketingPricingPlans,
+  planBillingPresentation,
   planPriceDisplay,
   normalizeSignupPlanId,
   signupIntentSummary,
@@ -98,6 +99,22 @@ test('marketing pricing reads from catalog only', () => {
   assert.equal(cards[2].cta.label, 'Choose Agency')
   assert.equal(cards[2].cta.planId, 'enterprise')
   assert.equal(cards[2].cta.ctaId, undefined)
+})
+
+test('planBillingPresentation matches public marketing tiers', () => {
+  const starter = planBillingPresentation('starter')
+  const pro = planBillingPresentation('professional')
+  const agency = planBillingPresentation('enterprise')
+  assert.equal(starter.name, 'Starter')
+  assert.equal(pro.name, 'Pro')
+  assert.equal(agency.name, 'Agency')
+  assert.equal(starter.price.amount, planPriceDisplay('starter').amount)
+  assert.equal(agency.price.amount, '€800')
+  assert.equal(starter.seats, 3)
+  assert.equal(pro.seats, 5)
+  assert.equal(agency.seats, 10)
+  assert.equal(starter.highlights.length, PLAN_CATALOG.starter.highlights.length)
+  assert.ok(agency.pricingNote.includes('8,000'))
 })
 
 test('no paid plan is self-service until checkout exists', () => {

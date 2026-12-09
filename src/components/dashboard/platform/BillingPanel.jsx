@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { CreditCard } from 'lucide-react'
 import { useApi } from '@/config/api'
 import { AUTH_BILLING, AUTH_ERRORS } from '@/constants/auth/authCopy'
+import { planBillingPresentation, planDisplayName } from '@shared/billing/planCatalog.js'
+import { CatalogPlanPrice } from '@/components/shared/billing/CatalogPlanPrice.jsx'
 import {
   fetchBillingOverview,
   fetchBillingPlans,
@@ -101,6 +103,7 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
   const showSurveyUsage = surveyLimit != null && usage
   const canRequestCancel = sub && sub.status !== 'canceled'
     && !(billingRequest?.type === 'cancel')
+  const currentPlanCopy = sub?.planId ? planBillingPresentation(sub.planId) : null
 
   const body = loading ? (
     <InlineLoader label="Loading billing…" />
@@ -117,7 +120,11 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
           <p className="text-sm text-amber-900 flex-1">
             {billingRequest.type === 'cancel'
               ? AUTH_BILLING.requestPendingCancel
-              : AUTH_BILLING.requestPendingChange(billingRequest.targetPlanName || 'a plan')}
+              : AUTH_BILLING.requestPendingChange(
+                (billingRequest.targetPlanId && planDisplayName(billingRequest.targetPlanId))
+                  || billingRequest.targetPlanName
+                  || 'a plan',
+              )}
           </p>
           <button
             type="button"
@@ -134,12 +141,18 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="border border-ink-100 rounded-xl p-4">
             <p className="text-xs text-ink-400 uppercase tracking-wide mb-1">{AUTH_BILLING.plan}</p>
-            <p className="text-lg font-bold text-ink-800">{sub.planName}</p>
-            <p className="text-sm text-ink-500 mt-1">
-              {sub.priceCents === 0
-                ? AUTH_BILLING.freePrice
-                : `${formatMoney(sub.priceCents, sub.currency)} / month`}
+            <p className="text-lg font-bold text-ink-800">
+              {currentPlanCopy?.name ?? planDisplayName(sub.planId)}
             </p>
+            <div className="mt-1">
+              <CatalogPlanPrice
+                price={currentPlanCopy?.price}
+                variant="billingLg"
+              />
+            </div>
+            {currentPlanCopy?.pricingNote ? (
+              <p className="text-[11px] text-ink-400 mt-1.5 leading-snug">{currentPlanCopy.pricingNote}</p>
+            ) : null}
           </div>
           <div className="border border-ink-100 rounded-xl p-4 space-y-2">
             <div className="flex justify-between items-center">
@@ -168,7 +181,6 @@ export function BillingPanel({ onClose, embedded = false, initialOverview = null
 
       <BillingPlanPicker
         plans={planOptions?.plans}
-        currency={sub?.currency}
         changing={changing}
         onSelectPlan={(option) => setRequestDialog({ type: 'change_plan', option })}
       />

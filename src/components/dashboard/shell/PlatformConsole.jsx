@@ -17,7 +17,8 @@ import {
 import { InlineLoader, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
 import { normalizeSurveyDomain, isEnterprisePlan } from '@shared/urls/surveyUrl.js'
-import { PLAN_CATALOG_IDS, catalogPlan } from '@shared/billing/planCatalog.js'
+import { PLAN_CATALOG_IDS, catalogPlan, planBillingPresentation, planDisplayName } from '@shared/billing/planCatalog.js'
+import { formatCatalogPriceLine } from '@/components/shared/billing/CatalogPlanPrice.jsx'
 import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import {
   AppShell,
@@ -312,7 +313,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
           </div>
           <p className="text-xs text-ink-400">
             {AUTH_BILLING.orgJoined} {formatDate(organization.createdAt)}
-            {subscription?.planName ? ` · ${subscription.planName}` : ''}
+            {subscription?.planId ? ` · ${planDisplayName(subscription.planId)}` : ''}
           </p>
         </div>
 
@@ -403,7 +404,11 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
               <dd className="font-medium text-ink-800">
                 {billingRequest.type === 'cancel'
                   ? AUTH_BILLING.billingRequestCancel
-                  : AUTH_BILLING.billingRequestChange(billingRequest.targetPlanName)}
+                  : AUTH_BILLING.billingRequestChange(
+                    billingRequest.targetPlanId
+                      ? planDisplayName(billingRequest.targetPlanId)
+                      : billingRequest.targetPlanName,
+                  )}
               </dd>
             </div>
             {(billingRequest.requestedBy?.name || billingRequest.requestedBy?.email) && (
@@ -539,7 +544,11 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
             </label>
           )}
           <p className="text-xs text-ink-400">
-            Current: {subscription.planName} · {formatMoney(subscription.priceCents)} · renews {formatDate(subscription.currentPeriodEnd)}
+            Current: {planDisplayName(subscription.planId)}
+            {' · '}
+            {formatCatalogPriceLine(planBillingPresentation(subscription.planId)?.price)}
+            {' · renews '}
+            {formatDate(subscription.currentPeriodEnd)}
           </p>
           <button type="button" onClick={saveSubscription} disabled={saving} className="btn-primary text-sm px-4">
             {saving ? 'Saving…' : 'Save subscription'}
@@ -942,7 +951,9 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                               <div className="min-w-0">
                                 <p className="font-semibold text-ink-800 truncate">{org.name}</p>
                                 <p className="text-xs text-ink-500 mt-1">
-                                  {org.accessRequest?.email || org.subscription?.planName || '—'}
+                                  {org.accessRequest?.email
+                                    || (org.subscription?.planId && planDisplayName(org.subscription.planId))
+                                    || '—'}
                                   {' · '}
                                   {org.userCount} users
                                 </p>
@@ -986,7 +997,11 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                 <td className="px-4 py-3 text-ink-600">
                                   {org.accessRequest?.email || '—'}
                                 </td>
-                                <td className="px-4 py-3 text-ink-600">{org.subscription?.planName ?? '—'}</td>
+                                <td className="px-4 py-3 text-ink-600">
+                                  {org.subscription?.planId
+                                    ? planDisplayName(org.subscription.planId)
+                                    : '—'}
+                                </td>
                                 <td className="px-4 py-3">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {org.accessStatus === 'pending'
