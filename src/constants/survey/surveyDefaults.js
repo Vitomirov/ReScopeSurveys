@@ -13,3 +13,11 @@ export const DEFAULT_SCREEN_MESSAGES = {
   redirectTitle:    'Thank you for your responses.',
   redirectMessage:  'This survey is now complete. The next step has been opened in a new browser tab.',
 }
+
+/** Empty = keep in-app end screens; set URL to return respondents to a panel platform. */
+export const DEFAULT_PANEL_REDIRECT_URLS = {
+  completeRedirectUrl: '',
+  terminateRedirectUrl: '',
+  quotaFullRedirectUrl: '',
+  maxCompletes: null,
+}

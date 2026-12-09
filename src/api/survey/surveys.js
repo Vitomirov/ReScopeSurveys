@@ -80,5 +80,6 @@ export function payloadToLibraryEntry(id, payload) {
     ownerId:   payload.ownerId ?? null,
     ownerName: payload.ownerName ?? '',
     branding: payload.branding ?? null,
+    quotaFull: payload.quotaFull === true,
   }
 }

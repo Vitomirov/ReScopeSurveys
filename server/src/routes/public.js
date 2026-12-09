@@ -18,6 +18,7 @@ import {
   presentedKeyFromRequest,
   rememberWriteKey,
 } from '../lib/survey/response/responseWriteKey.js'
+import { isSurveyQuotaFull } from '../lib/survey/response/panelQuota.js'
 
 const LIVE_SURVEY_SELECT = {
   id: true,
@@ -59,7 +60,7 @@ function applyEmbedSecurityHeaders(reply, { isEmbed, embedOrigins }) {
   reply.header('Content-Security-Policy', `frame-ancestors ${directive}`)
 }
 
-function publicSurveyPayload(row, branding, { embedOrigins = [] } = {}) {
+function publicSurveyPayload(row, branding, { embedOrigins = [], quotaFull = false } = {}) {
   return {
     survey: row.survey,
     items:  row.items,
@@ -67,6 +68,7 @@ function publicSurveyPayload(row, branding, { embedOrigins = [] } = {}) {
       ...branding,
       embedAllowedOrigins: embedOrigins,
     },
+    quotaFull: quotaFull === true,
   }
 }
 
@@ -165,7 +167,15 @@ async function sendPublicSurvey(app, request, reply, row) {
   const branding = buildPublicBrandingPayload(settings, row.survey, planId)
   const embedOrigins = readEmbedAllowedOrigins(settings)
   applyEmbedSecurityHeaders(reply, { isEmbed, embedOrigins })
-  return publicSurveyPayload(row, branding, { embedOrigins: isEmbed ? embedOrigins : [] })
+  const quotaFull = await isSurveyQuotaFull(
+    app.prisma,
+    row.id,
+    row.survey?.settings,
+  )
+  return publicSurveyPayload(row, branding, {
+    embedOrigins: isEmbed ? embedOrigins : [],
+    quotaFull,
+  })
 }
 
 async function enforcePublicLimits(
@@ -279,6 +289,7 @@ export async function registerPublicRoutes(app) {
       organizationId: row.organizationId,
       entry,
       surveyItems: row.items || [],
+      surveySettings: row.survey?.settings,
       presentedKey,
     })
 

@@ -11,5 +11,8 @@ export function rowToEntry(row) {
     companions:   payload.companions ?? {},
     terminatedBy: payload.terminatedBy ?? null,
     fingerprint:  payload.fingerprint ?? null,
+    panelParams:  payload.panelParams && typeof payload.panelParams === 'object'
+      ? payload.panelParams
+      : {},
   }
 }

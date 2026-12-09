@@ -22,8 +22,10 @@ import { parseSurveyHost } from '@shared/surveyUrl.js'
 import { normalizeSignupPlanId } from '@shared/planCatalog.js'
 import {
   ACCOUNT_LINK_VIEWS,
+  appSiteOrigin,
   assignAppRoute,
   assignMarketingRoute,
+  buildAppLocationHash,
   isAppSiteHost,
   isMarketingSiteHost,
   usesSplitSiteHosts,
@@ -188,6 +190,21 @@ export function parseTakeHash() {
 
 function setHash(hash) {
   if (window.location.hash !== hash) window.location.hash = hash
+}
+
+/** Full URL for respondent preview in a new tab (app host in split production). */
+export function previewTabUrl(surveyId) {
+  if (!surveyId) return ''
+  const hash = buildAppLocationHash('preview', surveyId)
+  const origin = usesSplitSiteHosts() ? appSiteOrigin() : window.location.origin
+  const path = usesSplitSiteHosts() ? '' : window.location.pathname
+  return `${origin}${path}${hash}`
+}
+
+export function openPreviewTab(surveyId) {
+  const url = previewTabUrl(surveyId)
+  if (!url) return
+  window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 /** Navigate — same-origin hash, or cross-origin assign in production split. */

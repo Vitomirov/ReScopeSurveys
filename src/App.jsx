@@ -50,6 +50,14 @@ function OrgAppShell({ session, children }) {
 
 /** Load the survey named by the route — public payload for the taker link. */
 async function fetchEntry(view, id, { byPath = false, clientDomain = null, isEmbed = false } = {}) {
+  if (view === 'preview' && id) {
+    const { readPreviewSnapshot } = await import('@/utils/routing/previewSnapshot')
+    const snap = readPreviewSnapshot(id)
+    if (snap) {
+      return { id, survey: snap.survey, items: snap.items, revision: null }
+    }
+  }
+
   if (useApi) {
     const { getSurvey, getPublicSurvey, getPublicSurveyByPath, payloadToLibraryEntry } =
       await import('@/api/survey/surveys')
@@ -289,6 +297,7 @@ export default function App() {
           isPublic
           isEmbed={isEmbed}
           branding={entry.branding}
+          quotaFull={entry.quotaFull === true}
         />
       </Page>
     )

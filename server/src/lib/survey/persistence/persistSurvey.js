@@ -7,19 +7,34 @@ import { assignPublicPath } from '../public/surveyPublicPath.js'
 import { enforceSurveyBranding, loadOrgPlanContext } from '../../branding/brandEnforcement.js'
 import { assertCanCreateSurvey } from '../../billing/planEnforcement.js'
 import { sanitizeSurveyHtml, sanitizeSurveyItems } from './sanitizeHtml.js'
+import { mergeValidatedSurveySettings } from './sanitizeSurveySettings.js'
 import { appendAudit } from '../../audit.js'
 import { loadPlatformLists } from './platformLists.js'
 
 export async function prepareSurveyData(prisma, organizationId, survey, surveyId) {
   const { clients, topics, surveyTypes } = await loadPlatformLists(prisma, organizationId)
   const { planId } = await loadOrgPlanContext(prisma, organizationId)
+  const htmlSafe = sanitizeSurveyHtml(survey)
+  const settingsResult = mergeValidatedSurveySettings(htmlSafe.settings)
+  if (!settingsResult.ok) {
+    return {
+      error: true,
+      status: 400,
+      body: { error: 'Invalid panel redirect settings', code: 'PANEL_REDIRECT_INVALID', fields: settingsResult.errors },
+    }
+  }
   const branded = enforceSurveyBranding(
-    { ...sanitizeSurveyHtml(survey), id: surveyId, updatedAt: new Date().toISOString() },
+    {
+      ...htmlSafe,
+      settings: settingsResult.settings,
+      id: surveyId,
+      updatedAt: new Date().toISOString(),
+    },
     planId,
   )
   const { survey: withPath, publicPath } = await assignPublicPath(prisma, branded)
   const surveyData = normalizeSurveyPlatformIds(withPath, clients, topics, surveyTypes)
-  return { surveyData, publicPath, clients, topics, surveyTypes }
+  return { surveyData, publicPath, clients, topics, surveyTypes, error: false }
 }
 
 export async function persistNewSurvey(prisma, {
@@ -34,7 +49,9 @@ export async function persistNewSurvey(prisma, {
   const limit = await assertCanCreateSurvey(prisma, organizationId)
   if (!limit.ok) return { ok: false, status: 403, body: { error: limit.error, code: limit.code } }
 
-  const { surveyData, publicPath } = await prepareSurveyData(prisma, organizationId, survey, surveyId)
+  const prepared = await prepareSurveyData(prisma, organizationId, survey, surveyId)
+  if (prepared.error) return { ok: false, status: prepared.status, body: prepared.body }
+  const { surveyData, publicPath } = prepared
   const cleanItems = sanitizeSurveyItems(items)
 
   const created = await prisma.survey.create({
@@ -87,13 +104,14 @@ export async function persistSurveyAppend(prisma, {
   let surveyData = existingSurvey
 
   if (surveyPatch && typeof surveyPatch === 'object') {
-    const { surveyData: prepared } = await prepareSurveyData(
+    const merged = await prepareSurveyData(
       prisma,
       organizationId,
       { ...existingSurvey, ...surveyPatch, id: surveyId },
       surveyId,
     )
-    surveyData = prepared
+    if (merged.error) return { ok: false, status: merged.status, body: merged.body }
+    surveyData = merged.surveyData
   }
 
   const { count } = await prisma.survey.updateMany({

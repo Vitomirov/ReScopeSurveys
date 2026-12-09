@@ -4,7 +4,8 @@ import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable'
 
 import { surveyReducer, INITIAL_STATE } from '@/store/surveyStore'
 import { useAutosave } from '@/hooks/useAutosave'
-import { useSurveyBranding } from '@/hooks/useSurveyBranding'
+import { openPreviewTab } from '@/utils/routing/appRoute'
+import { stashPreviewSnapshot } from '@/utils/routing/previewSnapshot'
 import { buildItemMeta, buildAvailableQuestionsByIndex, buildGroupQuestionCounts } from '@/utils/format/builderLayout'
 import { generateTemplateCSV, downloadCSV } from '@/utils/csvExport'
 import { surveyFileSlug } from '@shared/csv/csvFilename.js'
@@ -131,15 +132,13 @@ export function useSurveyBuilder({ initialState, initialRevision = null, openExp
   }, [state.items, state.survey])
 
   const openPreview = useCallback(() => {
-    dispatch({ type: 'SET_PREVIEW', show: true })
-  }, [])
-
-  const closePreview = useCallback(() => {
-    dispatch({ type: 'SET_PREVIEW', show: false })
-  }, [])
+    const surveyId = state.survey?.id
+    if (!surveyId) return
+    stashPreviewSnapshot(surveyId, { survey: state.survey, items: state.items })
+    openPreviewTab(surveyId)
+  }, [state.survey, state.items])
 
   const draggedItem = state.items.find(i => i.id === dragActiveId)
-  const previewBranding = useSurveyBranding(state.survey, { enabled: state.showPreview })
   const hasItems = state.items.length > 0
 
   return {
@@ -153,7 +152,6 @@ export function useSurveyBuilder({ initialState, initialRevision = null, openExp
     sortableItemIds,
     sensors,
     draggedItem,
-    previewBranding,
     hasItems,
     showTest,
     setShowTest,
@@ -169,7 +167,6 @@ export function useSurveyBuilder({ initialState, initialRevision = null, openExp
     handleSave,
     handleExportCSVTemplate,
     openPreview,
-    closePreview,
     addActions,
   }
 }

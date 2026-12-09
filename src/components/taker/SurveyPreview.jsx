@@ -23,7 +23,13 @@ import { isOnDNCListAsync, loadDNCListAsync } from '@/utils/data/dncStore'
 import { checkTermination, evalBlock, buildBlockCause } from '@/utils/survey/engines/terminationEngine'
 import { resolveBranchTargetPage } from '@/utils/survey/engines/branchEngine'
 import { computeBranchAwareProgress, isLastPageOnPath } from '@/utils/survey/engines/progressEngine'
-import { resolvePageExternalRedirect, openExternalRedirect } from '@/utils/survey/engines/externalRedirectEngine'
+import { panelParamsFromSearchParams } from '@shared/panelRedirect.js'
+import {
+  resolvePageExternalRedirect,
+  openExternalRedirect,
+  readInboundQueryParams,
+  buildPanelRedirectUrl,
+} from '@/utils/survey/engines/externalRedirectEngine'
 import { validateAnswer } from '@/utils/survey/engines/answerValidation'
 import { buildQuestionNumberById } from '@/utils/survey/questions/questionHelpers'
 import { prefetchModule, prefetchCommonQuestions } from '@/utils/routing/routePrefetch'
@@ -36,7 +42,15 @@ import { QUESTION_LOADERS } from './questions/questionLoaders'
 import { QuestionRenderer } from './questions'
 import { CoverPage, CompletionScreen, TerminationScreen, ClosedSurveyScreen, ExternalRedirectScreen } from './screens'
 
-export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbed = false, branding = null }) {
+export function SurveyPreview({
+  survey,
+  items,
+  onClose,
+  isPublic = false,
+  isEmbed = false,
+  branding = null,
+  quotaFull = false,
+}) {
   const [responses, setResponses]       = useState({})
   const [companions, setCompanions]     = useState({})  // { questionId: { optionId: text } }
   const [errors, setErrors]             = useState({})
@@ -56,6 +70,44 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
   const saveLock = useRef(false)
   const lastStartRef = useRef(null)
   const lastCommitRef = useRef(null)
+  const inboundParamsRef = useRef(
+    typeof window !== 'undefined' ? readInboundQueryParams(window.location) : new URLSearchParams(),
+  )
+  const panelParamsRef = useRef(
+    panelParamsFromSearchParams(inboundParamsRef.current),
+  )
+
+  const resolvePanelOutcomeUrl = (settingsKey) => buildPanelRedirectUrl(
+    survey?.settings?.[settingsKey],
+    inboundParamsRef.current,
+  )
+
+  const completePanelUrl = useMemo(
+    () => resolvePanelOutcomeUrl('completeRedirectUrl'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inbound captured once per session
+    [survey?.settings?.completeRedirectUrl],
+  )
+  const terminatePanelUrl = useMemo(
+    () => resolvePanelOutcomeUrl('terminateRedirectUrl'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [survey?.settings?.terminateRedirectUrl],
+  )
+  const quotaPanelUrl = useMemo(
+    () => resolvePanelOutcomeUrl('quotaFullRedirectUrl'),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [survey?.settings?.quotaFullRedirectUrl],
+  )
+
+  const redirectToQuotaUrl = () => {
+    const url = quotaPanelUrl || resolvePanelOutcomeUrl('quotaFullRedirectUrl')
+    if (url && isPublic) openExternalRedirect(url, { sameWindow: true })
+  }
+
+  useEffect(() => {
+    if (!quotaFull || !isPublic || showCover) return
+    redirectToQuotaUrl()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotaFull, isPublic, showCover])
 
   // ── Collect device/browser fingerprint once, on mount ──────────────────
   // Runs in the background regardless of cover page state, so by the time
@@ -190,18 +242,37 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
       companions,
       terminatedBy: terminatedByArg,
       fingerprint: fpEnabled ? (fingerprint || {}) : null,
+      panelParams: { ...panelParamsRef.current },
     }
   }
 
   const reveal = (record) => {
+    if (record.outcome === 'quotaFull') {
+      if (isPublic) redirectToQuotaUrl()
+      return
+    }
     if (record.outcome === 'terminated') {
+      const url = resolvePanelOutcomeUrl('terminateRedirectUrl')
+      if (url && isPublic) {
+        openExternalRedirect(url, { sameWindow: true })
+        return
+      }
       setTerminatedBy(record.terminatedBy || null)
       setTerminated(true)
       return
     }
     if (record.outcome === 'redirect') {
-      if (record.redirectUrl) openExternalRedirect(record.redirectUrl)
-      setRedirectedTo(record.redirectUrl || null)
+      const merged = record.redirectUrl
+        ? buildPanelRedirectUrl(record.redirectUrl, inboundParamsRef.current)
+        : null
+      const url = merged || record.redirectUrl
+      if (url && isPublic) openExternalRedirect(url)
+      setRedirectedTo(url || null)
+      return
+    }
+    const url = resolvePanelOutcomeUrl('completeRedirectUrl')
+    if (url && isPublic) {
+      openExternalRedirect(url, { sameWindow: true })
       return
     }
     setSubmitted(true)
@@ -216,10 +287,11 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
     let attempt = 0
     while (saveGen.current === gen) {
       try {
+        let saveBody = null
         if (survey?.id) {
           if (useApi) {
             const save = isPublic ? savePublicResponse : saveResponseApi
-            await save(survey.id, record.entry)
+            saveBody = await save(survey.id, record.entry)
           } else {
             saveResponse(survey.id, record.entry)
           }
@@ -227,6 +299,10 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
         if (saveGen.current !== gen) return
         if (useApi && survey?.id) clearPendingResponse(survey.id)
         setHolding(null)
+        if (saveBody?.quotaFull) {
+          reveal({ ...record, outcome: 'quotaFull' })
+          return
+        }
         reveal(record)
         return
       } catch (err) {
@@ -486,7 +562,28 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
           </div>
         </div>
       ) : showCover ? (
-        <CoverPage survey={survey} onStart={() => { setShowCover(false); bumpLockVisit() }} isPublic={isPublic} />
+        <>
+          {quotaFull && !isPublic && quotaPanelUrl && (
+            <div className="px-4 pt-4 max-w-lg mx-auto w-full">
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-left">
+                <p className="text-xs text-amber-800 font-medium mb-1">Preview — quota full; would redirect to:</p>
+                <p className="text-xs font-mono text-amber-900 break-all">{quotaPanelUrl}</p>
+              </div>
+            </div>
+          )}
+          <CoverPage
+            survey={survey}
+            onStart={() => {
+              if (quotaFull) {
+                if (isPublic) redirectToQuotaUrl()
+                return
+              }
+              setShowCover(false)
+              bumpLockVisit()
+            }}
+            isPublic={isPublic}
+          />
+        </>
       ) : redirectedTo ? (
         <ExternalRedirectScreen
           settings={survey?.settings}
@@ -496,9 +593,20 @@ export function SurveyPreview({ survey, items, onClose, isPublic = false, isEmbe
           isPublic={isPublic}
         />
       ) : terminated ? (
-        <TerminationScreen settings={survey?.settings} terminatedBy={terminatedBy} onReset={reset} onDownload={() => downloadCurrent('terminated', terminatedBy, 'terminated')} isPublic={isPublic} />
+        <TerminationScreen
+          settings={survey?.settings}
+          terminatedBy={terminatedBy}
+          onReset={reset}
+          onDownload={() => downloadCurrent('terminated', terminatedBy, 'terminated')}
+          isPublic={isPublic}
+          panelRedirectUrl={terminatePanelUrl}
+        />
       ) : submitted ? (
-        <CompletionScreen settings={survey?.settings} />
+        <CompletionScreen
+          settings={survey?.settings}
+          isPublic={isPublic}
+          panelRedirectUrl={completePanelUrl}
+        />
       ) : (
         <>
           <div className="flex-1 py-6 sm:py-8 px-4 sm:px-6">

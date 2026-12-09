@@ -49,7 +49,8 @@ All of the above are authorable in the builder and answered in the taker (regist
 | Skip / branch to page | Yes | Branch engine → page breaks |
 | Answer piping | Yes | Prior answers into stems/options/text blocks |
 | Option randomization | Yes | Per-question flag |
-| External redirects | Yes | Rule-matched URL redirects |
+| External redirects | Yes | Rule-matched URL redirects mid-survey |
+| Panel outcome redirects | Yes | Complete / screen-out / quota-full URLs; invitation params stored on responses and in CSV; optional max completes |
 | Navigation / force-stay lock | Yes | Per-page and all-pages dwell |
 | Cover page + branding surfaces | Yes | Logo, cover, start CTA; plan-gated brand kit / theme |
 | Device fingerprinting | Yes | Configurable signals on survey settings |

@@ -4,6 +4,7 @@
  * JSONB schema and stamps `answerSchemaVersion` on each entry.
  */
 import { normalizeMatrixAnswer } from '../../../../../shared/matrixAnswer.js'
+import { sanitizePanelParams } from '../../../../../shared/panelRedirect.js'
 
 /**
  * Normalize answer shapes in a response entry before DB persistence.
@@ -29,6 +30,7 @@ export function normalizeResponseEntry(entry, surveyItems = []) {
   return {
     ...entry,
     responses,
+    panelParams: sanitizePanelParams(entry.panelParams),
     answerSchemaVersion: 2,
   }
 }

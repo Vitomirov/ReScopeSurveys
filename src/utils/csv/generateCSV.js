@@ -1,5 +1,6 @@
 import {
   buildCsvParts,
+  collectPanelParamKeys,
   responseToRow,
   rowsToCSV,
   rowsToCSVLines,
@@ -17,28 +18,31 @@ export function generateCSV(surveyItems, responsesArray, survey = null) {
  * holding the full response set in memory.
  */
 export async function generateCSVFromApiPages(surveyItems, survey, filters, fetchPage) {
-  const { questions, fpCols, headers } = buildCsvParts(surveyItems, survey)
-  let csv = rowsToCSV([headers])
   let page = 1
   let total = Infinity
   let fetched = 0
-  let rowIndex = 0
+  const allForKeys = []
 
   while (fetched < total) {
     const data = await fetchPage(page)
     total = data.total
     const batch = applyFilters(data.responses, filters)
-    if (batch.length) {
-      const lines = rowsToCSVLines(
-        batch.map(entry => responseToRow(entry, rowIndex++, questions, fpCols))
-      )
-      csv += '\r\n' + lines
-    }
+    allForKeys.push(...batch)
     fetched += data.responses.length
     if (data.responses.length === 0) break
     page++
   }
 
+  const panelKeys = collectPanelParamKeys(allForKeys)
+  const { questions, fpCols, headers } = buildCsvParts(surveyItems, survey, panelKeys)
+  let csv = rowsToCSV([headers])
+  let rowIndex = 0
+  for (const entry of allForKeys) {
+    const lines = rowsToCSVLines([
+      responseToRow(entry, rowIndex++, questions, fpCols, panelKeys),
+    ])
+    csv += `\r\n${lines}`
+  }
   return csv
 }
 
