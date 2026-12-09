@@ -90,6 +90,66 @@ const AUTO_EXPORT_PRESET_OPTIONS = [
   { id: 'custom', label: 'Custom', hint: 'Set quiet & max-wait' },
 ]
 
+function formatMinutesShort(minutes) {
+  const m = Number(minutes)
+  if (!Number.isFinite(m) || m <= 0) return '0 min'
+  if (m < 60) return `${m} min`
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  if (r === 0) return `${h} hr`
+  return `${h} hr ${r} min`
+}
+
+/** Preset-specific “how it works” + when to choose it (matches shared/autoExport presets). */
+function getAutoExportPresetGuide(preset, { quietMinutes, maxWaitMinutes }) {
+  const quiet = formatMinutesShort(quietMinutes)
+  const maxWait = formatMinutesShort(maxWaitMinutes)
+
+  switch (preset) {
+    case 'instant':
+      return {
+        bestFor:
+          'Soft launches, tracker waves with few completes per day, or when you need to act on each submission immediately.',
+        howItWorks: [
+          'Every new response sends one email to the survey creator with a CSV download link.',
+          'There is no quiet window — bursts produce one email per response.',
+          'Use manual “Email new responses” below when you want a one-off send without waiting for automation.',
+        ],
+      }
+    case 'quiet':
+      return {
+        bestFor:
+          'Steady fieldwork with predictable traffic — you want fewer emails and can wait longer between digests.',
+        howItWorks: [
+          `After activity stops for ${quiet}, one email goes out with every response from that wave.`,
+          `If responses keep arriving, you still get at most one email every ${maxWait}.`,
+          'Overlapping bursts merge into a single delivery once things settle.',
+        ],
+      }
+    case 'custom':
+      return {
+        bestFor:
+          'Unusual field schedules (night shifts, multi-wave panels) where the built-in presets do not match your cadence.',
+        howItWorks: [
+          `Quiet window (${quiet}): wait this long after the latest response before sending.`,
+          `Max wait (${maxWait}): while responses keep coming, never wait longer than this from the start of the current batch.`,
+          'Whichever comes first triggers one email with all responses collected in that cycle.',
+        ],
+      }
+    case 'smart':
+    default:
+      return {
+        bestFor:
+          'Most live surveys — balances timely updates with fewer emails during traffic spikes or list drops.',
+        howItWorks: [
+          `Sparse traffic: one email after things stay quiet for ${quiet}.`,
+          `Bursts (many completes in a short window): one email after the wave ends, not one per response.`,
+          `Continuous traffic: at most one email every ${maxWait} even if responses never stop.`,
+        ],
+      }
+  }
+}
+
 const DATE_PRESETS = [
   { id: 'all', label: 'All time' },
   { id: 'today', label: 'Today' },
@@ -138,6 +198,10 @@ function AutomatedExportPanel({
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const preset = autoExport.preset || 'smart'
+  const presetGuide = getAutoExportPresetGuide(preset, {
+    quietMinutes: autoExport.quietMinutes,
+    maxWaitMinutes: autoExport.maxWaitMinutes,
+  })
 
   const applyPatch = (patch) => {
     const merged = normalizeAutoExport({
@@ -208,6 +272,11 @@ function AutomatedExportPanel({
             })}
           </div>
 
+          <p className="text-xs text-ink-600 leading-relaxed">
+            <span className="font-semibold text-emerald-800">Best for: </span>
+            {presetGuide.bestFor}
+          </p>
+
           {preset === 'custom' && (
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
@@ -243,12 +312,14 @@ function AutomatedExportPanel({
             {showAdvanced ? 'Hide' : 'How it works'}
           </button>
           {showAdvanced && (
-            <ul className="text-xs text-ink-500 space-y-1 list-disc pl-4">
-              <li>Low traffic: one email after activity settles (quiet window).</li>
-              <li>Bursts: one email after the wave ends, not per response.</li>
-              <li>Continuous traffic: at most one email per max-wait period.</li>
-              <li>Manual “Email new responses” below is still on-demand for allowed teammates.</li>
-            </ul>
+            <div className="rounded-lg border border-emerald-200/80 bg-white/80 px-3 py-2.5">
+              <p className="text-xs font-semibold text-ink-600 mb-1">How this mode works</p>
+              <ul className="text-xs text-ink-500 space-y-1 list-disc pl-4">
+                {presetGuide.howItWorks.map(line => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </>
       )}
@@ -299,7 +370,7 @@ function ExportFiltersBar({
   }
 
   return (
-    <div className="px-5 py-4 bg-ink-50/80 border-b border-ink-100 space-y-4 shrink-0">
+    <div className="px-5 py-4 bg-ink-50/80 border-b border-ink-100 space-y-4">
       <div className="flex items-center gap-2">
         <Filter size={14} className="text-ink-500 shrink-0" />
         <p className="text-sm font-bold text-ink-700">Filters</p>
@@ -839,23 +910,23 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
           </button>
         </div>
 
-        <ExportFiltersBar
-          filters={filters}
-          setFilters={setFilters}
-          lastExport={lastExport}
-          exportCallers={exportCallers}
-          onExportCallersChange={handleExportCallersChange}
-          orgUsers={orgUsers}
-          showExportCallers={showExportCallers}
-          showAutoExport={useApi && planEmailExport}
-          autoExport={autoExport}
-          onAutoExportChange={handleAutoExportChange}
-          exportTimeZone={exportTimeZone || browserExportTimeZone()}
-        />
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
+          <ExportFiltersBar
+            filters={filters}
+            setFilters={setFilters}
+            lastExport={lastExport}
+            exportCallers={exportCallers}
+            onExportCallersChange={handleExportCallersChange}
+            orgUsers={orgUsers}
+            showExportCallers={showExportCallers}
+            showAutoExport={useApi && planEmailExport}
+            autoExport={autoExport}
+            onAutoExportChange={handleAutoExportChange}
+            exportTimeZone={exportTimeZone || browserExportTimeZone()}
+          />
 
-        <div className="flex-1 overflow-y-auto flex flex-col min-h-0">
           {/* Response table */}
-          <div className="flex-1 p-4">
+          <div className="p-4">
             <div className="flex items-center justify-between mb-3">
               <p className="text-xs font-bold text-ink-500 uppercase tracking-wider">
                 {hasActiveFilters(filters)
