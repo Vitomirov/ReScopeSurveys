@@ -5,20 +5,12 @@ import {
 } from '@shared/billing/planCatalog.js'
 import { navMarketingHome } from '@/utils/routing/appRoute'
 import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
-import { scrollToMarketingTarget } from '@/website/scrollToSection'
+import { isMarketingHomeRoute, scrollToMarketingTarget } from '@/website/scrollToSection'
 import { Button } from './Button'
 import { SectionHead } from './SectionHead'
 
 /** Plan comparison table anchor (signup “Compare all plans”). */
 export const pricingCompareHash = `#${MARKETING_PRICING_SECTION.compareSectionId}`
-
-/** @deprecated use pricingCompareHash — kept for callers expecting the export name */
-export const pricingSectionHash = pricingCompareHash
-
-function isOnMarketingPageRoute() {
-  const routeHash = window.location.hash.replace(/\?.*/, '')
-  return routeHash === '#/home' || routeHash === '#/' || routeHash === ''
-}
 
 export function goToPricingSection() {
   const { compareSectionId } = MARKETING_PRICING_SECTION
@@ -28,7 +20,7 @@ export function goToPricingSection() {
     navMarketingHome()
     return
   }
-  if (!isOnMarketingPageRoute()) {
+  if (!isMarketingHomeRoute()) {
     queueMarketingScroll(compareSectionId)
     navMarketingHome()
     return

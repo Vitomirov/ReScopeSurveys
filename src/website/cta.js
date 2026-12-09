@@ -2,7 +2,7 @@ import { nav, navMarketingHome } from '@/utils/routing/appRoute'
 import { normalizeSignupPlanId } from '@shared/billing/planCatalog.js'
 import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
 import { MARKETING_CONTACT } from './content/marketingContent'
-import { scrollToMarketingTarget } from './scrollToSection'
+import { isMarketingHomeRoute, scrollToMarketingTarget } from './scrollToSection'
 
 /** @typedef {'freeTrial' | 'signIn' | 'contact' | 'dashboard' | 'bookDemo' | 'salesEmail'} MarketingCtaId */
 
@@ -46,9 +46,7 @@ export function runCtaAction(action, { isAuthenticated } = {}) {
       navMarketingHome()
       return
     }
-    const routeHash = window.location.hash.replace(/\?.*/, '')
-    const onMarketing = routeHash === '#/home' || routeHash === '#/' || routeHash === ''
-    if (!onMarketing) {
+    if (!isMarketingHomeRoute()) {
       navMarketingHome()
       requestAnimationFrame(() => scrollToMarketingTarget(action.hash))
       return

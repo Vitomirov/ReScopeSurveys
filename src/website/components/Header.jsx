@@ -103,7 +103,7 @@ export function Header({ isAuthenticated, onNavHash }) {
                       closeMenu()
                     }}
                   >
-                    Go to dashboard
+                    {MARKETING_NAV.signedInPrimaryCta.label}
                   </button>
                 )}
                 {MARKETING_NAV.links.map(link => (

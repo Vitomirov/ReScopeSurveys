@@ -1,5 +1,11 @@
 const DEFAULT_OFFSET = 76
 
+/** True when the SPA hash is the public marketing home route. */
+export function isMarketingHomeRoute() {
+  const routeHash = window.location.hash.replace(/\?.*/, '')
+  return routeHash === '#/home' || routeHash === '#/' || routeHash === ''
+}
+
 /** Sticky header clearance + small breathing room for in-page nav. */
 export function getMarketingScrollOffset() {
   const header = document.querySelector('.mkt-site header')

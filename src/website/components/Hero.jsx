@@ -42,7 +42,7 @@ export function Hero({ isAuthenticated, onNavHash }) {
             </nav>
           ) : null}
         </div>
-        <div className="product-demo" aria-hidden={false}>
+        <div className="product-demo">
           <div className="canvas">
             <div className="canvas-workflow" aria-label="Screener import status">
               <span className="canvas-workflow__text">{canvas.workflow.text}</span>
