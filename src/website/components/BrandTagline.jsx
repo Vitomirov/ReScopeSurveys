@@ -1,7 +1,7 @@
 import { MARKETING_TAGLINE, marketingTaglineParts } from '../content/marketingContent'
 
 /**
- * Brand signature — only on bottom CTA band and footer (never in the nav logo).
+ * Brand signature — bottom CTA band and footer (never in the nav logo).
  * @param {'cta' | 'footer'} variant
  */
 export function BrandTagline({ variant }) {

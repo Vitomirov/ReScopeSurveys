@@ -61,7 +61,7 @@ export function MarketingPage({ isAuthenticated = false }) {
     <div className="mkt-site">
       <DemoNotice />
       <Header isAuthenticated={isAuthenticated} onNavHash={onNavHash} />
-      <main>
+      <main className="mkt-main">
         <Hero isAuthenticated={isAuthenticated} onNavHash={onNavHash} />
         <div className="mkt-sheet-edge" aria-hidden="true" />
         <Compare />
