@@ -22,6 +22,8 @@ import { fetchUsers } from '@/api/platform/platform'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
 import { normalizeExportCallers } from '@shared/exportCallers.js'
+import { normalizeAutoExport } from '@shared/autoExport.js'
+import { browserExportTimeZone } from '@shared/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
 import { useToast } from '@/components/ui'
 import { canManageUsers } from '@/utils/platform/permissions'
@@ -81,6 +83,13 @@ function hasActiveFilters(filters) {
     || filters.sinceLastExport
 }
 
+const AUTO_EXPORT_PRESET_OPTIONS = [
+  { id: 'smart', label: 'Smart Delivery', hint: '15 min quiet · 60 min max' },
+  { id: 'quiet', label: 'Quiet Digest', hint: '30 min · 3 hr' },
+  { id: 'instant', label: 'Instant', hint: 'Each response' },
+  { id: 'custom', label: 'Custom', hint: 'Set quiet & max-wait' },
+]
+
 const DATE_PRESETS = [
   { id: 'all', label: 'All time' },
   { id: 'today', label: 'Today' },
@@ -122,6 +131,131 @@ function describeDateFilter(filters) {
 }
 
 // ─── Filters panel ─────────────────────────────────────────────────────────
+function AutomatedExportPanel({
+  autoExport,
+  onAutoExportChange,
+  exportTimeZone,
+}) {
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const preset = autoExport.preset || 'smart'
+
+  const applyPatch = (patch) => {
+    const merged = normalizeAutoExport({
+      enabled: autoExport.enabled,
+      preset: autoExport.preset,
+      quietMinutes: autoExport.quietMinutes,
+      maxWaitMinutes: autoExport.maxWaitMinutes,
+      ...patch,
+    })
+    const stored = {
+      enabled: merged.enabled,
+      preset: merged.preset,
+    }
+    if (merged.preset === 'custom') {
+      stored.quietMinutes = merged.quietMinutes
+      stored.maxWaitMinutes = merged.maxWaitMinutes
+    }
+    onAutoExportChange(stored)
+  }
+
+  return (
+    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Mail size={15} className="text-emerald-700 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-ink-800">Automated delivery</p>
+            <p className="text-xs text-ink-500">
+              Email the survey creator when new responses arrive — bursts coalesce into one link.
+              {exportTimeZone
+                ? ` Collection times use your timezone (${exportTimeZone}).`
+                : ''}
+            </p>
+          </div>
+        </div>
+        <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
+          <span className="text-xs font-semibold text-ink-600">On</span>
+          <input
+            type="checkbox"
+            checked={Boolean(autoExport.enabled)}
+            onChange={e => applyPatch({ enabled: e.target.checked })}
+            className="rounded border-ink-300 text-emerald-600 focus:ring-emerald-500"
+          />
+        </label>
+      </div>
+
+      {autoExport.enabled && (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {AUTO_EXPORT_PRESET_OPTIONS.map(({ id, label, hint }) => {
+              const selected = preset === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => applyPatch({ preset: id })}
+                  title={hint}
+                  className={`text-left text-xs font-semibold px-3 py-2 rounded-lg border transition-all ${
+                    selected
+                      ? 'border-emerald-600 bg-white text-emerald-900 shadow-sm'
+                      : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300'
+                  }`}
+                >
+                  <span className="block">{label}</span>
+                  <span className="block font-normal text-ink-400 text-[10px] mt-0.5">{hint}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {preset === 'custom' && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-xs font-semibold text-ink-600 mb-1 block">Quiet window (minutes)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={autoExport.quietMinutes}
+                  onChange={e => applyPatch({ preset: 'custom', quietMinutes: e.target.value })}
+                  className="input-base py-2 text-sm w-full"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs font-semibold text-ink-600 mb-1 block">Max wait (minutes)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={autoExport.maxWaitMinutes}
+                  onChange={e => applyPatch({ preset: 'custom', maxWaitMinutes: e.target.value })}
+                  className="input-base py-2 text-sm w-full"
+                />
+              </label>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowAdvanced(v => !v)}
+            className="text-xs font-medium text-ink-500 hover:text-ink-700"
+          >
+            {showAdvanced ? 'Hide' : 'How it works'}
+          </button>
+          {showAdvanced && (
+            <ul className="text-xs text-ink-500 space-y-1 list-disc pl-4">
+              <li>Low traffic: one email after activity settles (quiet window).</li>
+              <li>Bursts: one email after the wave ends, not per response.</li>
+              <li>Continuous traffic: at most one email per max-wait period.</li>
+              <li>Manual “Email new responses” below is still on-demand for allowed teammates.</li>
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 function ExportFiltersBar({
   filters,
   setFilters,
@@ -130,6 +264,10 @@ function ExportFiltersBar({
   onExportCallersChange,
   orgUsers,
   showExportCallers,
+  showAutoExport,
+  autoExport,
+  onAutoExportChange,
+  exportTimeZone,
 }) {
   const allStatuses = ['complete', 'terminated', 'partial', 'dnc']
   const datePreset = getDatePreset(filters)
@@ -277,6 +415,14 @@ function ExportFiltersBar({
           </div>
         )}
       </div>
+
+      {showAutoExport && (
+        <AutomatedExportPanel
+          autoExport={autoExport}
+          onAutoExportChange={onAutoExportChange}
+          exportTimeZone={exportTimeZone}
+        />
+      )}
 
       {showExportCallers && (
         <div className="rounded-xl border border-ink-200 bg-white p-3.5 space-y-2">
@@ -482,6 +628,11 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
     [survey?.settings?.exportCallers],
   )
 
+  const autoExport = useMemo(
+    () => normalizeAutoExport(survey?.settings?.autoExport),
+    [survey?.settings?.autoExport],
+  )
+
   const refresh = () => setTick(t => t + 1)
 
   const loadApiResponses = useCallback(async () => {
@@ -541,6 +692,22 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
   const handleExportCallersChange = useCallback((next) => {
     onSetSurveySetting?.('exportCallers', next)
   }, [onSetSurveySetting])
+
+  const exportTimeZone = survey?.settings?.exportTimeZone || null
+
+  const syncExportTimeZone = useCallback(() => {
+    onSetSurveySetting?.('exportTimeZone', browserExportTimeZone())
+  }, [onSetSurveySetting])
+
+  useEffect(() => {
+    if (!useApi || !planEmailExport || exportTimeZone) return
+    syncExportTimeZone()
+  }, [useApi, planEmailExport, exportTimeZone, syncExportTimeZone])
+
+  const handleAutoExportChange = useCallback((next) => {
+    onSetSurveySetting?.('autoExport', next)
+    syncExportTimeZone()
+  }, [onSetSurveySetting, syncExportTimeZone])
 
   const filterDescription = () => {
     const parts = []
@@ -680,6 +847,10 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
           onExportCallersChange={handleExportCallersChange}
           orgUsers={orgUsers}
           showExportCallers={showExportCallers}
+          showAutoExport={useApi && planEmailExport}
+          autoExport={autoExport}
+          onAutoExportChange={handleAutoExportChange}
+          exportTimeZone={exportTimeZone || browserExportTimeZone()}
         />
 
         <div className="flex-1 overflow-y-auto flex flex-col min-h-0">

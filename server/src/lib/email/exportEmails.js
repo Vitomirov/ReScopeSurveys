@@ -2,6 +2,7 @@
  * Since-last-export digest emails (download link or empty note).
  * Same render shape as authEmails — plain text + minimal HTML, no attachments.
  */
+import { formatCollectionWindow } from '../../../../shared/exportTimeZone.js'
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -18,6 +19,11 @@ function exportDownloadLink(appUrl, surveyId, exportId) {
     exportId: String(exportId),
   })
   return `${base}/#/export-download?${qs.toString()}`
+}
+
+function manageExportLink(appUrl, surveyId) {
+  const base = String(appUrl || '').replace(/\/$/, '')
+  return `${base}/#/builder/${encodeURIComponent(String(surveyId))}?export=1`
 }
 
 function render({ heading, intro, cta, link, footer }) {
@@ -54,18 +60,43 @@ export function exportDigestEmail({
   surveyTitle,
   newCount,
   callerName,
+  totalResponses = null,
+  collectionFrom = null,
+  collectionTo = null,
+  exportTimeZone = 'UTC',
+  automated = false,
 }) {
   const link = exportDownloadLink(appUrl, surveyId, exportId)
+  const manageLink = manageExportLink(appUrl, surveyId)
   const title = surveyTitle || 'Survey'
-  const rows = newCount === 1 ? '1 new response' : `${newCount} new responses`
+  const n = Number(newCount) || 0
+  const rowsLabel = n === 1 ? '1 new response' : `${n} new responses`
+  const subject = `[ReScope] ${rowsLabel} — ${title}`
+
+  const windowLine = formatCollectionWindow(collectionFrom, collectionTo, exportTimeZone)
+  const totalLine = Number.isInteger(totalResponses) && totalResponses >= 0
+    ? `Total responses to date: ${totalResponses}.`
+    : null
+
+  const introParts = [
+    `Hi ${callerName || 'there'},`,
+    `${rowsLabel} are ready in a CSV download.`,
+    windowLine,
+    totalLine,
+  ].filter(Boolean)
+
+  const footer = automated
+    ? `Too frequent? Open Export Manager to switch delivery preset (Smart, Quiet Digest, or Instant): ${manageLink}`
+    : `Manage export delivery: ${manageLink}`
+
   return {
-    subject: `${title}: ${rows} ready to download`,
+    subject,
     ...render({
-      heading: `${title} — new responses`,
-      intro: `Hi ${callerName || 'there'}, ${rows} since the last export are ready. Download the CSV with the link below (sign in if prompted).`,
+      heading: `${title} — ${rowsLabel}`,
+      intro: introParts.join(' '),
       cta: 'Download CSV',
       link,
-      footer: 'This link works while you are signed in to Rescope Surveys. Exporting again will only include responses after this run.',
+      footer,
     }),
   }
 }

@@ -1,0 +1,94 @@
+/**
+ * Automated CSV export delivery presets (quiet window + max-wait cap).
+ */
+
+export const AUTO_EXPORT_PRESETS = {
+  smart: { quietMinutes: 15, maxWaitMinutes: 60 },
+  quiet: { quietMinutes: 30, maxWaitMinutes: 180 },
+  instant: { quietMinutes: 0, maxWaitMinutes: 0 },
+}
+
+const PRESET_IDS = new Set(['smart', 'quiet', 'instant', 'custom'])
+
+function clampMinutes(value, fallback) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) return fallback
+  return Math.min(Math.floor(n), 24 * 60)
+}
+
+export function normalizeAutoExport(raw) {
+  const input = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+  const enabled = Boolean(input.enabled)
+  let preset = typeof input.preset === 'string' ? input.preset.trim().toLowerCase() : 'smart'
+  if (!PRESET_IDS.has(preset)) preset = 'smart'
+
+  const base = preset === 'custom'
+    ? {
+      quietMinutes: clampMinutes(input.quietMinutes, 15),
+      maxWaitMinutes: clampMinutes(input.maxWaitMinutes, 60),
+    }
+    : { ...AUTO_EXPORT_PRESETS[preset] }
+
+  return {
+    enabled,
+    preset,
+    quietMinutes: base.quietMinutes,
+    maxWaitMinutes: base.maxWaitMinutes,
+    quietMs: base.quietMinutes * 60_000,
+    maxWaitMs: base.maxWaitMinutes * 60_000,
+  }
+}
+
+export function readAutoExportFromSurveySettings(settings) {
+  const survey = settings && typeof settings === 'object' ? settings : {}
+  return normalizeAutoExport(survey.autoExport)
+}
+
+function toMs(value) {
+  if (value instanceof Date) return value.getTime()
+  const ms = new Date(value).getTime()
+  return Number.isFinite(ms) ? ms : NaN
+}
+
+/**
+ * Next wake time: earliest of debounce settle or max-wait cap from cycle anchor.
+ */
+export function computeScheduledDueAt({
+  cycleStartedAt,
+  lastEventAt,
+  quietMs,
+  maxWaitMs,
+  now = Date.now(),
+} = {}) {
+  const anchorMs = toMs(cycleStartedAt)
+  const lastMs = toMs(lastEventAt)
+  const nowMs = toMs(now)
+  if (!Number.isFinite(anchorMs) || !Number.isFinite(lastMs)) {
+    return new Date(Number.isFinite(nowMs) ? nowMs : Date.now())
+  }
+  const debounceDue = lastMs + (quietMs ?? 0)
+  const maxDue = anchorMs + (maxWaitMs ?? 0)
+  const dueMs = Math.min(debounceDue, maxDue)
+  return new Date(dueMs)
+}
+
+/**
+ * Whether the dispatch worker should send at `now`.
+ */
+export function shouldDispatchExport({
+  cycleStartedAt,
+  lastEventAt,
+  quietMs,
+  maxWaitMs,
+  now = Date.now(),
+} = {}) {
+  const anchorMs = toMs(cycleStartedAt)
+  const lastMs = toMs(lastEventAt)
+  const nowMs = toMs(now)
+  if (!Number.isFinite(anchorMs) || !Number.isFinite(lastMs) || !Number.isFinite(nowMs)) {
+    return false
+  }
+  const quietDone = nowMs >= lastMs + (quietMs ?? 0)
+  const maxWaitHit = nowMs >= anchorMs + (maxWaitMs ?? 0)
+  return quietDone || maxWaitHit
+}

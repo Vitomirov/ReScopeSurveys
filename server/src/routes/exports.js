@@ -10,8 +10,9 @@ import {
 } from '../lib/notifications/responseNotifications.js'
 import {
   assertCanCallEmailExport,
-  runEmailExport,
+  runManualEmailExport,
 } from '../lib/exports/runEmailExport.js'
+import { cancelAutoExportDispatch } from '../lib/exports/autoExportDispatch.js'
 import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 import { csvFilename } from '../../../shared/csv/csvFilename.js'
@@ -65,6 +66,7 @@ export async function registerExportRoutes(app) {
       filters: filters ?? null,
     })
 
+    await cancelAutoExportDispatch(app, survey.id)
     app.cache.invalidateSurvey(survey.id, request.organizationId)
     return reply.code(201).send(serializeExport(row))
   })
@@ -91,7 +93,7 @@ export async function registerExportRoutes(app) {
 
     const { statuses } = request.body ?? {}
     try {
-      const result = await runEmailExport(app, {
+      const result = await runManualEmailExport(app, {
         survey,
         organizationId: survey.organizationId ?? request.organizationId,
         caller: {

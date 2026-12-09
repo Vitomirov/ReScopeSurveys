@@ -96,6 +96,13 @@ export function surveyIdOf(survey) {
   return survey?.id || survey?.survey?.id || null
 }
 
+export function surveyJsonSettings(surveyRecord) {
+  const data = surveyRecord?.survey
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {}
+  const settings = data.settings
+  return settings && typeof settings === 'object' && !Array.isArray(settings) ? settings : {}
+}
+
 export function surveyTitleOf(survey) {
   return survey?.title
     || survey?.survey?.title

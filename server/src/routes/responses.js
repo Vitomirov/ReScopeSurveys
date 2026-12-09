@@ -12,6 +12,7 @@ import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { appendAudit } from '../lib/audit.js'
 import { resolveWriteKey } from '../lib/survey/response/responseWriteKey.js'
 import { rowToEntry } from '../lib/survey/response/rowToEntry.js'
+import { touchAutoExportDispatchWithLocalFallback } from '../lib/exports/autoExportDispatch.js'
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
@@ -144,6 +145,16 @@ export async function upsertResponse(app, {
         payload:   data.payload,
       },
     })
+    if (TERMINAL_STATUSES.has(data.status)) {
+      touchAutoExportDispatchWithLocalFallback(app, {
+        surveyId,
+        organizationId,
+        status: data.status,
+        eventAt: data.timestamp,
+      }).catch((err) => {
+        app.log?.warn?.({ err, surveyId }, 'auto export touch failed')
+      })
+    }
     return { row, issuedWriteKey }
   } catch (err) {
     // Two submits of the same id can both pass the empty read, then one hits
