@@ -1,6 +1,7 @@
 import logoLgUrl from '@/assets/brand/logo-lg.svg'
 import { APP_NAME } from '@/constants/ui/branding'
 import { MARKETING_CONTACT, MARKETING_FOOTER } from '../content/marketingContent'
+import { BrandTagline } from './BrandTagline'
 
 export function Footer({ onNavHash }) {
   return (
@@ -15,7 +16,7 @@ export function Footer({ onNavHash }) {
           >
             <img src={logoLgUrl} alt="" className="footer-logo" draggable={false} />
           </button>
-          <p className="footer-tagline">{MARKETING_FOOTER.tagline}</p>
+          <BrandTagline variant="footer" />
         </div>
         <div className="footer-meta">
           <p className="fnote">

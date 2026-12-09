@@ -1,12 +1,17 @@
 import { MARKETING_TRUST } from '../content/marketingContent'
+import { SectionHead } from './SectionHead'
 
 export function TrustPrivacy() {
   return (
     <section className="trust-strip" aria-labelledby="trust-strip-heading">
       <div className="wrap">
-        <h2 id="trust-strip-heading" className="visually-hidden">
-          Trust and privacy
-        </h2>
+        <SectionHead
+          align="center"
+          eyebrow={MARKETING_TRUST.eyebrow}
+          title={MARKETING_TRUST.title}
+          titleId="trust-strip-heading"
+          className="section-head--compact"
+        />
         <div className="trust-strip__grid">
           {MARKETING_TRUST.items.map(item => (
             <article key={item.title} className="trust-card">

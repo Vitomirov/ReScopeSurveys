@@ -1,4 +1,5 @@
 import { MARKETING_FINAL_CTA } from '../content/marketingContent'
+import { BrandTagline } from './BrandTagline'
 import { Button } from './Button'
 
 export function FinalCta({ isAuthenticated }) {
@@ -8,7 +9,7 @@ export function FinalCta({ isAuthenticated }) {
     <section className="cta-final" id={MARKETING_FINAL_CTA.id}>
       <div className="wrap">
         <div className="cta-final__copy">
-          <div className="cta-final__eyebrow">{MARKETING_FINAL_CTA.eyebrow}</div>
+          <BrandTagline variant="cta" />
           <h2>{MARKETING_FINAL_CTA.title}</h2>
           <p>{MARKETING_FINAL_CTA.body}</p>
         </div>

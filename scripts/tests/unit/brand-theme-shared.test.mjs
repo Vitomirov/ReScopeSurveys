@@ -95,8 +95,9 @@ test('marketing pricing reads from catalog only', () => {
   assert.equal(signupIntentSummary('professional').planId, 'professional')
   assert.equal(cards[0].cta.label, 'Choose Starter')
   assert.equal(cards[1].cta.label, 'Choose Pro')
-  assert.equal(cards[2].cta.label, 'Get a custom quote')
-  assert.equal(cards[2].cta.ctaId, 'bookDemo')
+  assert.equal(cards[2].cta.label, 'Choose Agency')
+  assert.equal(cards[2].cta.planId, 'enterprise')
+  assert.equal(cards[2].cta.ctaId, undefined)
 })
 
 test('no paid plan is self-service until checkout exists', () => {

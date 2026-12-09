@@ -14,7 +14,7 @@ export const PLAN_CATALOG = {
     highlights: [
       '5 surveys',
       '1 seat',
-      '14-day trial',
+      '7-day trial',
       'Core survey builder',
     ],
     marketingDescription: 'Try the full builder free for 14 days.',
@@ -84,9 +84,7 @@ export const PLAN_CATALOG = {
       'Agencies that want automation, custom domains, or panel access — scoped to your volume.',
     showOnPricingPage: true,
     marketingFeatured: false,
-    marketingCta: 'contact',
-    marketingContactCta: 'bookDemo',
-    marketingCtaLabel: 'Get a custom quote',
+    marketingCta: 'signup',
     pricingNote:
       '€8,000/yr when paid annually (2 months free). Custom quotes available for smaller teams. 7-day evaluation via support@rescopesurveys.com.',
   },
@@ -95,6 +93,8 @@ export const PLAN_CATALOG = {
 /** Marketing page — pricing section intro (non-plan copy). */
 export const MARKETING_PRICING_SECTION = {
   id: 'pricing',
+  /** In-page anchor for the tier comparison table (“Compare all plans”). */
+  compareSectionId: 'pricing-compare',
   eyebrow: 'Pricing',
   title: 'Flat per-agency pricing — no per-seat tax.',
   subtitle:

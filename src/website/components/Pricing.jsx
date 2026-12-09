@@ -7,18 +7,33 @@ import { navMarketingHome } from '@/utils/routing/appRoute'
 import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
 import { scrollToMarketingTarget } from '@/website/scrollToSection'
 import { Button } from './Button'
+import { SectionHead } from './SectionHead'
 
-/** In-page anchor for the pricing section (shared with signup “compare plans”). */
-export const pricingSectionHash = `#${MARKETING_PRICING_SECTION.id}`
+/** Plan comparison table anchor (signup “Compare all plans”). */
+export const pricingCompareHash = `#${MARKETING_PRICING_SECTION.compareSectionId}`
+
+/** @deprecated use pricingCompareHash — kept for callers expecting the export name */
+export const pricingSectionHash = pricingCompareHash
+
+function isOnMarketingPageRoute() {
+  const routeHash = window.location.hash.replace(/\?.*/, '')
+  return routeHash === '#/home' || routeHash === '#/' || routeHash === ''
+}
 
 export function goToPricingSection() {
+  const { compareSectionId } = MARKETING_PRICING_SECTION
+
   if (!isMarketingSiteHost()) {
-    queueMarketingScroll(MARKETING_PRICING_SECTION.id)
+    queueMarketingScroll(compareSectionId)
     navMarketingHome()
     return
   }
-  navMarketingHome()
-  requestAnimationFrame(() => scrollToMarketingTarget(pricingSectionHash))
+  if (!isOnMarketingPageRoute()) {
+    queueMarketingScroll(compareSectionId)
+    navMarketingHome()
+    return
+  }
+  scrollToMarketingTarget(pricingCompareHash)
 }
 
 export function PricingCompareLink({ className = '' }) {
@@ -55,11 +70,12 @@ export function Pricing({ isAuthenticated }) {
   return (
     <section id={MARKETING_PRICING_SECTION.id}>
       <div className="wrap">
-        <div className="section-head">
-          <div className="eyebrow">{MARKETING_PRICING_SECTION.eyebrow}</div>
-          <h2>{MARKETING_PRICING_SECTION.title}</h2>
-          <p>{MARKETING_PRICING_SECTION.subtitle}</p>
-        </div>
+        <SectionHead
+          align="center"
+          eyebrow={MARKETING_PRICING_SECTION.eyebrow}
+          title={MARKETING_PRICING_SECTION.title}
+          subtitle={MARKETING_PRICING_SECTION.subtitle}
+        />
         <div className="pricing-grid">
           {plans.map(plan => (
             <article key={plan.id} className={`plan-card${plan.featured ? ' plan-card--featured' : ''}`}>
@@ -76,7 +92,8 @@ export function Pricing({ isAuthenticated }) {
               {plan.pricingNote ? (
                 <p className="plan-card__note">{plan.pricingNote}</p>
               ) : null}
-              <ul>
+              <hr className="plan-card__rule" aria-hidden />
+              <ul className="plan-card__features">
                 {plan.highlights.map(item => (
                   <li key={item}>
                     <span className="mark">✓</span>
@@ -105,7 +122,11 @@ function PlanComparisonMatrix({ plans }) {
   const columns = plans.map(planColumnLabel)
 
   return (
-    <div className="plan-matrix" aria-labelledby="plan-matrix-caption">
+    <div
+      id={MARKETING_PRICING_SECTION.compareSectionId}
+      className="plan-matrix"
+      aria-labelledby="plan-matrix-caption"
+    >
       <h3 id="plan-matrix-caption" className="plan-matrix__title">
         {title}
       </h3>

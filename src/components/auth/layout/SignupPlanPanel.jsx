@@ -34,7 +34,7 @@ export function SignupPlanPanelAside({ planId }) {
       title={summary.name}
       detail={summary.detail}
       highlights={summary.highlights}
-      footerNote="14-day free trial · No credit card required · Cancel or change plans anytime"
+      footerNote="7-day free trial · No credit card required · Cancel or change plans anytime"
     >
       <div className="mt-4">
         <PlanPrice price={summary.price} size="lg" />

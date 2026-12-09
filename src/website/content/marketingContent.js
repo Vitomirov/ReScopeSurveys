@@ -2,6 +2,11 @@
 
 export const MARKETING_TAGLINE = 'Simplicity. Reliability. Efficiency.'
 
+/** Three pillars for the brand signature (CTA band + footer only). */
+export function marketingTaglineParts() {
+  return MARKETING_TAGLINE.replace(/\.\s*$/, '').split('. ').filter(Boolean)
+}
+
 export const MARKETING_CONTACT = {
   salesEmail: 'sales@rescopesurveys.com',
   supportEmail: 'support@rescopesurveys.com',
@@ -18,6 +23,7 @@ export const MARKETING_META = {
 export const MARKETING_NAV = {
   links: [
     { label: 'Features', hash: '#features' },
+    { label: 'How it works', hash: '#how' },
     { label: 'Pricing', hash: '#pricing' },
     { label: 'Contact', hash: '#contact' },
   ],
@@ -34,6 +40,11 @@ export const MARKETING_HERO = {
   primaryCta: { label: 'Start 7-day free trial', ctaId: 'freeTrial' },
   secondaryCta: { label: 'Book a 15-min demo', ctaId: 'bookDemo' },
   fine: 'No card required. 7-day free evaluation on real projects.',
+  jumps: [
+    { label: 'Why Rescope', hash: '#why' },
+    { label: 'Features', hash: '#features' },
+    { label: 'Pricing', hash: '#pricing' },
+  ],
   canvas: {
     label: 'Untitled Survey — Screener',
     workflow: {
@@ -62,6 +73,7 @@ export const MARKETING_HERO = {
 }
 
 export const MARKETING_COMPARE = {
+  id: 'why',
   eyebrow: 'The problem with general-purpose tools',
   title: 'Fieldwork agencies build the same workarounds into every project.',
   subtitle:
@@ -90,6 +102,8 @@ export const MARKETING_FEATURES = {
   id: 'features',
   eyebrow: 'Features',
   title: "Everything a fieldwork survey needs, nothing it doesn't.",
+  subtitle:
+    'Purpose-built for recruitment and fieldwork teams — from screener import through live edits and clean exports.',
   items: [
     {
       tag: 'Automation / agency',
@@ -130,6 +144,7 @@ export const MARKETING_STEPS = {
   dimBackground: true,
   eyebrow: 'How it works',
   title: 'From blank canvas to live fieldwork survey.',
+  subtitle: 'Three steps your project managers already follow — without the scripter queue.',
   steps: [
     {
       num: '01',
@@ -150,6 +165,8 @@ export const MARKETING_STEPS = {
 }
 
 export const MARKETING_TRUST = {
+  eyebrow: 'Trust & privacy',
+  title: 'Built by fieldwork practitioners. Your data stays yours.',
   items: [
     {
       title: 'Built from 8+ years in fieldwork',
@@ -166,7 +183,6 @@ export const MARKETING_TRUST = {
 
 export const MARKETING_FINAL_CTA = {
   id: 'trial',
-  eyebrow: MARKETING_TAGLINE,
   title: 'Get your first screener live this week.',
   body: 'Test Rescope free for 7 days on a real project. No credit card required.',
   primaryCta: { label: 'Start 7-day trial', ctaId: 'freeTrial' },
@@ -178,7 +194,6 @@ export const MARKETING_FINAL_CTA = {
 
 export const MARKETING_FOOTER = {
   id: 'contact',
-  tagline: MARKETING_TAGLINE,
   line1: 'Rescope Surveys • Operated by Imperator Consulting',
   links: [
     { label: 'Privacy Policy', href: 'https://rescopesurveys.com/privacy' },
