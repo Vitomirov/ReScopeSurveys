@@ -1,9 +1,10 @@
 import { nav, navMarketingHome } from '@/utils/routing/appRoute'
 import { normalizeSignupPlanId } from '@shared/billing/planCatalog.js'
 import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
+import { MARKETING_CONTACT } from './content/marketingContent'
 import { scrollToMarketingTarget } from './scrollToSection'
 
-/** @typedef {'freeTrial' | 'signIn' | 'contact' | 'scrollTrial' | 'dashboard'} MarketingCtaId */
+/** @typedef {'freeTrial' | 'signIn' | 'contact' | 'dashboard' | 'bookDemo' | 'salesEmail'} MarketingCtaId */
 
 /** @typedef {{ type: 'route', view: 'signup' | 'login' | 'home' | 'dashboard', plan?: string } | { type: 'hash', hash: string } | { type: 'mailto', href: string }} CtaAction */
 
@@ -12,8 +13,9 @@ export const CTA_ACTIONS = {
   freeTrial: { type: 'route', view: 'signup', plan: 'free_trial' },
   signIn: { type: 'route', view: 'login' },
   contact: { type: 'hash', hash: '#contact' },
-  scrollTrial: { type: 'hash', hash: '#trial' },
   dashboard: { type: 'route', view: 'dashboard' },
+  bookDemo: { type: 'mailto', href: MARKETING_CONTACT.bookDemoMailto },
+  salesEmail: { type: 'mailto', href: `mailto:${MARKETING_CONTACT.salesEmail}` },
 }
 
 export function navToSignup(planId) {

@@ -1,4 +1,8 @@
-import { MARKETING_PRICING_SECTION, listMarketingPricingPlans } from '@shared/billing/planCatalog.js'
+import {
+  MARKETING_PLAN_MATRIX,
+  MARKETING_PRICING_SECTION,
+  listMarketingPricingPlans,
+} from '@shared/billing/planCatalog.js'
 import { navMarketingHome } from '@/utils/routing/appRoute'
 import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
 import { scrollToMarketingTarget } from '@/website/scrollToSection'
@@ -29,6 +33,22 @@ export function PricingCompareLink({ className = '' }) {
   )
 }
 
+function planColumnLabel(plan) {
+  if (plan.price.type === 'label') {
+    return { name: plan.name, priceHint: plan.price.label }
+  }
+  return { name: plan.name, priceHint: plan.price.amount }
+}
+
+function MatrixCell({ value }) {
+  const absent = value === '—'
+  return (
+    <td className={absent ? 'plan-matrix__cell plan-matrix__cell--na' : 'plan-matrix__cell'}>
+      {value}
+    </td>
+  )
+}
+
 export function Pricing({ isAuthenticated }) {
   const plans = listMarketingPricingPlans()
 
@@ -53,7 +73,9 @@ export function Pricing({ isAuthenticated }) {
                   <span>{plan.price.suffix}</span>
                 </div>
               )}
-              <div className="placeholder-note">{plan.pricingNote}</div>
+              {plan.pricingNote ? (
+                <p className="plan-card__note">{plan.pricingNote}</p>
+              ) : null}
               <ul>
                 {plan.highlights.map(item => (
                   <li key={item}>
@@ -62,25 +84,56 @@ export function Pricing({ isAuthenticated }) {
                   </li>
                 ))}
               </ul>
-              {plan.cta.kind === 'contact' ? (
-                <Button
-                  ctaId="contact"
-                  label={plan.cta.label}
-                  variant={plan.cta.variant}
-                  isAuthenticated={isAuthenticated}
-                />
-              ) : (
-                <Button
-                  label={plan.cta.label}
-                  variant={plan.cta.variant}
-                  planId={plan.cta.planId}
-                  isAuthenticated={isAuthenticated}
-                />
-              )}
+              <Button
+                ctaId={plan.cta.ctaId}
+                planId={plan.cta.planId}
+                label={plan.cta.label}
+                variant={plan.cta.variant}
+                isAuthenticated={isAuthenticated}
+              />
             </article>
           ))}
         </div>
+        <PlanComparisonMatrix plans={plans} />
       </div>
     </section>
+  )
+}
+
+function PlanComparisonMatrix({ plans }) {
+  const { title, rows } = MARKETING_PLAN_MATRIX
+  const columns = plans.map(planColumnLabel)
+
+  return (
+    <div className="plan-matrix" aria-labelledby="plan-matrix-caption">
+      <h3 id="plan-matrix-caption" className="plan-matrix__title">
+        {title}
+      </h3>
+      <div className="plan-matrix__scroll">
+        <table className="plan-matrix__table">
+          <thead>
+            <tr>
+              <th scope="col">Feature / capability</th>
+              {columns.map(col => (
+                <th key={col.name} scope="col">
+                  <span className="plan-matrix__col-name">{col.name}</span>
+                  <span className="plan-matrix__col-price">{col.priceHint}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <tr key={row.feature}>
+                <th scope="row">{row.feature}</th>
+                {row.values.map((value, i) => (
+                  <MatrixCell key={`${row.feature}-${columns[i].name}`} value={value} />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   )
 }

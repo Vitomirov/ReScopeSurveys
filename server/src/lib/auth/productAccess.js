@@ -2,6 +2,7 @@
  * Builder is always available; panel is an explicit per-user add-on that still
  * requires an active Enterprise subscription. Platform owners never get panel.
  */
+import { planDisplayName } from '../../../../shared/billing/planCatalog.js'
 import { isEnterprisePlan } from '../../../../shared/urls/surveyUrl.js'
 import { isPlatformOwnerRole } from './roles.js'
 import { assertOrgActive } from '../billing/planEnforcement.js'
@@ -29,7 +30,7 @@ export async function assertPanelAllowed(prisma, organizationId) {
   if (!isEnterprisePlan(active.subscription.planId)) {
     return {
       ok: false,
-      error: 'Panel is included with the Enterprise plan.',
+      error: `Panel is included with the ${planDisplayName('enterprise')} plan.`,
       code: 'PANEL_NOT_INCLUDED',
     }
   }

@@ -3,6 +3,7 @@
  * Strips or validates survey themes, org brand kits, and embed origins based on
  * the organization's current plan tier.
  */
+import { proAndAgencyPlanLabel } from '../../../../shared/billing/planCatalog.js'
 import {
   canUseBrandKit,
   canUseSurveyThemeOverrides,
@@ -41,7 +42,7 @@ export function enforceSurveyBranding(survey, planId) {
 /** Validate and normalize org brand kit from PATCH body. Pass `null` to clear custom branding. */
 export function sanitizeOrgBrandKit(input, planId) {
   if (!canUseBrandKit(planId)) {
-    return { brandKit: null, errors: ['Brand Kit requires a Professional or Enterprise plan.'] }
+    return { brandKit: null, errors: [`Brand Kit requires ${proAndAgencyPlanLabel()} plans.`] }
   }
   if (input === null) {
     return { brandKit: null, errors: [] }
@@ -55,7 +56,7 @@ export function sanitizeOrgBrandKit(input, planId) {
 export function sanitizeEmbedOrigins(origins, planId) {
   const limit = embedOriginLimit(planId)
   if (limit === 0) {
-    return { embedAllowedOrigins: [], errors: ['Embedding requires a Professional or Enterprise plan.'] }
+    return { embedAllowedOrigins: [], errors: [`Embedding requires ${proAndAgencyPlanLabel()} plans.`] }
   }
   if (!Array.isArray(origins)) {
     return { embedAllowedOrigins: [], errors: ['embedAllowedOrigins must be an array.'] }

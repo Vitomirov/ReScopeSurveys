@@ -1,6 +1,7 @@
 /**
  * Enterprise plan gate for automated since-last-export email.
  */
+import { planDisplayName } from '../../../../shared/billing/planCatalog.js'
 import { canUseEmailExport } from '../../../../shared/billing/planFeatures.js'
 import { assertOrgActive } from '../billing/planEnforcement.js'
 
@@ -10,7 +11,7 @@ export async function assertEmailExportAllowed(prisma, organizationId) {
   if (!canUseEmailExport(active.subscription.planId)) {
     return {
       ok: false,
-      error: 'Automated email export is included with the Enterprise plan.',
+      error: `Automated email export is included with the ${planDisplayName('enterprise')} plan.`,
       code: 'EMAIL_EXPORT_NOT_INCLUDED',
     }
   }

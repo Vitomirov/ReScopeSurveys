@@ -1,5 +1,23 @@
 import { MARKETING_COMPARE } from '../content/marketingContent'
 
+function CompareColumn({ title, items, variant }) {
+  const mark = variant === 'generic' ? '–' : '✓'
+
+  return (
+    <article className={`compare-card compare-card--${variant}`}>
+      <h3 className="compare-card__head">{title}</h3>
+      <ul>
+        {items.map(item => (
+          <li key={item}>
+            <span className="mark">{mark}</span>
+            {item}
+          </li>
+        ))}
+      </ul>
+    </article>
+  )
+}
+
 export function Compare() {
   const { generic, rescope } = MARKETING_COMPARE
 
@@ -12,28 +30,8 @@ export function Compare() {
           <p>{MARKETING_COMPARE.subtitle}</p>
         </div>
         <div className="compare">
-          <article className="compare-card compare-card--generic">
-            <h3 className="compare-card__head">{generic.title}</h3>
-            <ul>
-              {generic.items.map(item => (
-                <li key={item}>
-                  <span className="mark">–</span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </article>
-          <article className="compare-card compare-card--brand">
-            <h3 className="compare-card__head">{rescope.title}</h3>
-            <ul>
-              {rescope.items.map(item => (
-                <li key={item}>
-                  <span className="mark">✓</span>
-                  {item}
-                </li>
-              ))}
-            </ul>
-          </article>
+          <CompareColumn title={generic.title} items={generic.items} variant="generic" />
+          <CompareColumn title={rescope.title} items={rescope.items} variant="brand" />
         </div>
       </div>
     </section>

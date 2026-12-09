@@ -2,6 +2,7 @@ import { useRef, useState, useEffect } from 'react'
 import { Image as ImageIcon, X, Upload, Lock } from 'lucide-react'
 import { useApi } from '@/config/api'
 import { fetchBrandKit } from '@/api/platform/billing'
+import { proAndAgencyPlanLabel } from '@shared/billing/planCatalog.js'
 import { canUseBrandKit } from '@shared/billing/planFeatures.js'
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024 // 2MB — logos are small, no need for more
@@ -57,7 +58,7 @@ export function BrandingSettings({ survey, dispatch }) {
           <Lock size={12} /> Branding
         </p>
         <p className="text-xs text-ink-500 bg-ink-50 border border-ink-100 rounded-lg px-3 py-2">
-          Custom logo and theme styling are available on Professional and Enterprise plans.
+          {`Custom logo and theme styling are available on ${proAndAgencyPlanLabel()} plans.`}
         </p>
       </div>
     )

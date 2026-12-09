@@ -17,7 +17,7 @@ import {
 import { InlineLoader, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
 import { normalizeSurveyDomain, isEnterprisePlan } from '@shared/urls/surveyUrl.js'
-import { catalogPlan } from '@shared/billing/planCatalog.js'
+import { PLAN_CATALOG_IDS, catalogPlan } from '@shared/billing/planCatalog.js'
 import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import {
   AppShell,
@@ -36,12 +36,10 @@ import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
 
 const AccountSettingsModal = lazy(() => import('@/components/dashboard/account/AccountSettingsModal.jsx'))
 
-const PLANS = [
-  { id: 'free_trial', name: 'Free Trial' },
-  { id: 'starter', name: 'Starter' },
-  { id: 'professional', name: 'Professional' },
-  { id: 'enterprise', name: 'Enterprise' },
-]
+const PLANS = PLAN_CATALOG_IDS.map(id => ({
+  id,
+  name: catalogPlan(id).name,
+}))
 
 const STATUSES = ['trialing', 'active', 'past_due', 'canceled']
 

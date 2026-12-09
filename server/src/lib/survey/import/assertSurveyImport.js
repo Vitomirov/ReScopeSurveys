@@ -1,6 +1,7 @@
 /**
  * Enterprise plan gate for survey import (file, text, MCP / HTTP import).
  */
+import { planDisplayName } from '../../../../../shared/billing/planCatalog.js'
 import { canUseSurveyImport } from '../../../../../shared/billing/planFeatures.js'
 import { assertOrgActive } from '../../billing/planEnforcement.js'
 
@@ -10,7 +11,7 @@ export async function assertSurveyImportAllowed(prisma, organizationId) {
   if (!canUseSurveyImport(active.subscription.planId)) {
     return {
       ok: false,
-      error: 'Survey import is included with the Enterprise plan.',
+      error: `Survey import is included with the ${planDisplayName('enterprise')} plan.`,
       code: 'IMPORT_NOT_INCLUDED',
     }
   }

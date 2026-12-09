@@ -30,6 +30,10 @@ export function Hero({ isAuthenticated }) {
         </div>
         <div className="product-demo">
           <div className="canvas">
+          <div className="canvas-workflow" aria-label="Screener import status">
+            <span className="canvas-workflow__text">{canvas.workflow.text}</span>
+            <span className="canvas-workflow__badge">{canvas.workflow.status}</span>
+          </div>
           <div className="canvas-top">
             <span className="label">{canvas.label}</span>
             <div className="dots">

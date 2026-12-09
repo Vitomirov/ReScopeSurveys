@@ -3,6 +3,7 @@ import { MARKETING_META } from './content/marketingContent'
 import { Compare } from './components/Compare'
 import { Features } from './components/Features'
 import { FinalCta } from './components/FinalCta'
+import { TrustPrivacy } from './components/TrustPrivacy'
 import { Footer } from './components/Footer'
 import { Header } from './components/Header'
 import { Hero } from './components/Hero'
@@ -19,8 +20,25 @@ export function MarketingPage({ isAuthenticated = false }) {
   useEffect(() => {
     const prev = document.title
     document.title = MARKETING_META.title
+
+    let meta = document.querySelector('meta[name="description"]')
+    const created = !meta
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.setAttribute('name', 'description')
+      document.head.appendChild(meta)
+    }
+    const prevDescription = meta.getAttribute('content')
+    meta.setAttribute('content', MARKETING_META.description)
+
     return () => {
       document.title = prev || BUILDER_TITLE
+      if (created) {
+        meta.remove()
+        return
+      }
+      if (prevDescription) meta.setAttribute('content', prevDescription)
+      else meta.removeAttribute('content')
     }
   }, [])
 
@@ -50,6 +68,7 @@ export function MarketingPage({ isAuthenticated = false }) {
         <Features />
         <Steps />
         <Pricing isAuthenticated={isAuthenticated} />
+        <TrustPrivacy />
         <FinalCta isAuthenticated={isAuthenticated} />
       </main>
       <Footer onNavHash={onNavHash} />

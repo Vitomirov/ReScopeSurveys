@@ -1,3 +1,7 @@
+import { planDisplayName } from '@shared/billing/planCatalog.js'
+
+const AGENCY_PLAN = planDisplayName('enterprise')
+
 /** Auth UI copy — preserves existing casing per surface (heading vs button vs link). */
 
 export const AUTH_COPY = {
@@ -115,7 +119,7 @@ export const AUTH_TEAM = {
   passwordSelfService: 'Members change their own password from My account, or use “Forgot password?” on the sign-in page.',
   accessBuilder:       'Builder',
   accessPanelAddOn:    'Include panel',
-  accessPanelHint:     'Panel requires the Enterprise plan on this organization.',
+  accessPanelHint:     `Panel requires the ${AGENCY_PLAN} plan on this organization.`,
 }
 
 export const AUTH_PROFILE = {
@@ -233,7 +237,7 @@ export const AUTH_BILLING = {
   orgRenews:           'Renews / trial ends',
   orgTeam:             'Team',
   orgTeamEmpty:        'No users in this organization.',
-  orgTeamPanelHint:    'Panel requires Enterprise. Upgrade the subscription first.',
+  orgTeamPanelHint:    `Panel requires ${AGENCY_PLAN}. Upgrade the subscription first.`,
   orgRole:             'Role',
   orgAccess:           'Access',
   orgAccessBuilder:    'Builder',

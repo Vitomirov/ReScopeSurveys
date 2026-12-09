@@ -25,60 +25,70 @@ export const PLAN_CATALOG = {
   starter: {
     id: 'starter',
     name: 'Starter',
-    seats: 5,
-    priceCents: 4900,
+    seats: 3,
+    priceCents: 14900,
     tier: 1,
     selfService: false,
     highlights: [
-      'Unlimited surveys',
-      '5 seats',
-      'Email support',
+      'Up to 3 users · unlimited surveys & responses',
+      '9 core question types (select, text, date, phone, NPS, ratings)',
+      'Live editing, workflow statuses & metadata tags (CODE, Client, Topic)',
+      'Standard CSV export · Admin/Editor roles · optional 2FA',
+      'Email support · zero-access privacy posture',
     ],
-    marketingDescription: 'For small agencies running occasional fieldwork surveys.',
+    marketingDescription:
+      'Solo recruiters and micro-teams running straightforward screeners without complex routing.',
     showOnPricingPage: true,
     marketingFeatured: false,
     marketingCta: 'signup',
-    pricingNote: 'Billed monthly after trial — no card required to start.',
+    pricingNote:
+      '€1,490/yr when paid annually (2 months free). 7-day evaluation via support@rescopesurveys.com.',
   },
   professional: {
     id: 'professional',
-    name: 'Professional',
-    seats: 25,
-    priceCents: 14900,
+    name: 'Pro',
+    seats: 5,
+    priceCents: 39900,
     tier: 2,
     selfService: false,
     highlights: [
-      'Unlimited surveys',
-      '25 seats',
-      'Brand Kit & embeds',
-      'Hide platform branding',
+      'Everything in Starter · up to 5 users',
+      'All 20 question types (matrix, MaxDiff, card sort, cascades, sliders, and more)',
+      'Skip/branch logic, screen-outs, piping & in-builder branch test runner',
+      '"Since last export" incremental CSV & automated per-survey DNC scrubbing',
+      'Device fingerprinting (up to 1,000 calls/day) · duplicate email prevention',
     ],
-    marketingDescription: 'For teams running fieldwork surveys continuously.',
+    marketingDescription:
+      'Small fieldwork teams (3–8 staff) building full recruitment screeners manually.',
     showOnPricingPage: true,
     marketingFeatured: true,
     marketingCta: 'signup',
-    pricingNote: 'Billed monthly after trial — no card required to start.',
+    pricingNote:
+      '€3,990/yr when paid annually (2 months free). 7-day evaluation via support@rescopesurveys.com.',
   },
   enterprise: {
     id: 'enterprise',
-    name: 'Enterprise',
-    seats: 100,
-    priceCents: 49900,
+    name: 'Agency',
+    seats: 10,
+    priceCents: 80000,
     tier: 3,
     selfService: false,
     highlights: [
-      'Unlimited surveys',
-      '100 seats',
-      'Custom survey domain',
-      'Automated email exports',
-      'Brand lock & priority support',
+      'Everything in Pro · up to 10+ users (expandable on quote)',
+      'Structured Excel/CSV import & BYOK Claude MCP / HTTP Import API',
+      'Agency logo, theme colors & custom survey domain (surveys.youragency.com)',
+      'Panel Management module included up to 15,000 panelists',
+      'Unlimited fingerprinting option · optional self-hosted Docker · founder support',
     ],
-    marketingDescription: 'For larger agencies with custom workflow needs.',
+    marketingDescription:
+      'Agencies that want automation, custom domains, or panel access — scoped to your volume.',
     showOnPricingPage: true,
     marketingFeatured: false,
     marketingCta: 'contact',
-    marketingPriceLabel: 'Contact us',
-    pricingNote: '\u00a0',
+    marketingContactCta: 'bookDemo',
+    marketingCtaLabel: 'Get a custom quote',
+    pricingNote:
+      '€8,000/yr when paid annually (2 months free). Custom quotes available for smaller teams. 7-day evaluation via support@rescopesurveys.com.',
   },
 }
 
@@ -86,9 +96,46 @@ export const PLAN_CATALOG = {
 export const MARKETING_PRICING_SECTION = {
   id: 'pricing',
   eyebrow: 'Pricing',
-  title: 'Simple tiers. Talk to us for anything custom.',
+  title: 'Flat per-agency pricing — no per-seat tax.',
   subtitle:
-    "Start a free trial on any tier — we'll confirm final rates before you're charged.",
+    'Starter covers core screeners, Pro unlocks full fieldwork scripting and deduplicated exports, and Agency adds import automation, custom domains, and panel access. Every tier includes a 7-day evaluation; annual prepay saves 2 months.',
+}
+
+/** Side-by-side feature matrix (columns match `listMarketingPricingPlans()` order). */
+export const MARKETING_PLAN_MATRIX = {
+  title: 'Compare capabilities',
+  rows: [
+    { feature: 'User accounts included', values: ['Up to 3', 'Up to 5', 'Up to 10+'] },
+    { feature: 'Surveys & responses', values: ['Unlimited', 'Unlimited', 'Unlimited'] },
+    { feature: 'Question types', values: ['9 core types', 'All 20 types', 'All 20 types'] },
+    {
+      feature: 'Live survey edits & metadata tags',
+      values: ['Included', 'Included', 'Included'],
+    },
+    {
+      feature: 'Skip/branch routing, screen-outs & piping',
+      values: ['—', 'Included', 'Included'],
+    },
+    {
+      feature: 'Unique email & device fingerprinting',
+      values: ['—', 'Up to 1,000/day', 'Up to 1,000/day (unlimited opt.)'],
+    },
+    {
+      feature: '"Since last export" & DNC CSV scrubbing',
+      values: ['—', 'Included', 'Included'],
+    },
+    { feature: 'Structured Excel / CSV survey import', values: ['—', '—', 'Included'] },
+    { feature: 'Direct AI connector (BYOK Claude MCP & API)', values: ['—', '—', 'Included'] },
+    {
+      feature: 'Brand colors, logo & custom survey domain',
+      values: ['—', '—', 'Included'],
+    },
+    {
+      feature: 'Connected Panel Management module',
+      values: ['—', '—', 'Up to 15k panelists'],
+    },
+    { feature: 'Self-hosted single-tenant Docker', values: ['—', '—', 'Custom quote'] },
+  ],
 }
 
 export const PLAN_CATALOG_IDS = Object.keys(PLAN_CATALOG)
@@ -100,6 +147,17 @@ export const MARKETING_PRICING_PLAN_IDS = PLAN_CATALOG_IDS.filter(
 
 export function catalogPlan(planId) {
   return PLAN_CATALOG[planId] ?? null
+}
+
+/** Public tier labels — Starter, Pro, Agency (ids remain starter / professional / enterprise). */
+export function planDisplayName(planId) {
+  const plan = catalogPlan(planId)
+  if (plan?.name) return plan.name
+  return String(planId || '').replace(/_/g, ' ')
+}
+
+export function proAndAgencyPlanLabel() {
+  return `${planDisplayName('professional')} and ${planDisplayName('enterprise')}`
 }
 
 export function normalizeSignupPlanId(planId) {
@@ -134,8 +192,9 @@ export function planPriceDisplay(planId) {
   if (plan.priceCents === 0) {
     return { type: 'price', amount: 'Free', suffix: '' }
   }
-  const dollars = Math.round(plan.priceCents / 100)
-  return { type: 'price', amount: `$${dollars}`, suffix: '/month' }
+  const euros = Math.round(plan.priceCents / 100)
+  const formatted = euros >= 1000 ? euros.toLocaleString('en-IE') : String(euros)
+  return { type: 'price', amount: `€${formatted}`, suffix: '/month' }
 }
 
 export function marketingPlanCard(planId) {
@@ -143,7 +202,6 @@ export function marketingPlanCard(planId) {
   if (!plan?.showOnPricingPage) return null
   const price = planPriceDisplay(planId)
   const isContact = plan.marketingCta === 'contact'
-  const signupLabel = plan.marketingCtaLabel ?? `Choose ${plan.name}`
   return {
     id: plan.id,
     name: plan.name,
@@ -153,10 +211,10 @@ export function marketingPlanCard(planId) {
     pricingNote: plan.pricingNote ?? '',
     price,
     cta: {
-      label: isContact ? 'Contact us' : signupLabel,
+      label: isContact ? (plan.marketingCtaLabel ?? 'Contact us') : `Choose ${plan.name}`,
       variant: isContact ? 'ghost' : (plan.marketingFeatured ? 'primary' : 'ghost'),
-      kind: isContact ? 'contact' : 'signup',
-      planId: plan.id,
+      planId: isContact ? undefined : plan.id,
+      ctaId: isContact ? (plan.marketingContactCta ?? 'contact') : undefined,
     },
   }
 }

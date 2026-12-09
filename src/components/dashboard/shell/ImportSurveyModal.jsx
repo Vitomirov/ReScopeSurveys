@@ -2,6 +2,7 @@ import { useState, useRef } from 'react'
 import { Upload, FileText, X, Download } from 'lucide-react'
 import { importSurveyFormData } from '@/api/survey/import'
 import { ApiError } from '@/api/client'
+import { planDisplayName } from '@shared/billing/planCatalog.js'
 import { TEXT_OUTLINE_SAMPLE } from '@shared/surveyImport/textOutlineSample.js'
 
 const TEMPLATE_XLSX = '/templates/survey-import-template.xlsx'
@@ -87,7 +88,7 @@ export function ImportSurveyModal({ open, onClose, onImported, canImport }) {
           <p className="text-sm text-ink-500 mt-0.5">
             {canImport
               ? 'Imports land as pending for QA before you publish.'
-              : 'Survey import is included with the Enterprise plan.'}
+              : `Survey import is included with the ${planDisplayName('enterprise')} plan.`}
           </p>
         </div>
         <button type="button" onClick={onClose} className="p-2 rounded-lg hover:bg-ink-50 text-ink-500" aria-label="Close">

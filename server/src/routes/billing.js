@@ -19,6 +19,7 @@ import {
   withAccessStatus,
 } from '../lib/auth/orgAccess.js'
 import { grantFromFlags, resolveProductGrant } from '../lib/auth/productAccess.js'
+import { planDisplayName } from '../../../shared/billing/planCatalog.js'
 import { isEnterprisePlan } from '../../../shared/urls/surveyUrl.js'
 import {
   readSurveyDomain,
@@ -280,7 +281,7 @@ export async function registerBillingRoutes(app) {
     const orgId = request.organizationId
     const subscription = await ensureOrgBilling(app.prisma, orgId)
     if (!planFeatureSummary(subscription.planId).customDomain) {
-      return reply.code(403).send({ error: 'Custom domain requires an Enterprise plan.' })
+      return reply.code(403).send({ error: `Custom domain requires the ${planDisplayName('enterprise')} plan.` })
     }
     const org = await app.prisma.organization.findUnique({ where: { id: orgId } })
     const domain = readSurveyDomain(org?.settings)
@@ -307,7 +308,7 @@ export async function registerBillingRoutes(app) {
     const orgId = request.organizationId
     const subscription = await ensureOrgBilling(app.prisma, orgId)
     if (!planFeatureSummary(subscription.planId).customDomain) {
-      return reply.code(403).send({ error: 'Custom domain requires an Enterprise plan.' })
+      return reply.code(403).send({ error: `Custom domain requires the ${planDisplayName('enterprise')} plan.` })
     }
     const org = await app.prisma.organization.findUnique({ where: { id: orgId } })
     const current = readDomainVerification(org?.settings)

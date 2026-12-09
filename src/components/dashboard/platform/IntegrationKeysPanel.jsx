@@ -6,6 +6,9 @@ import {
   revokeIntegrationKey,
 } from '@/api/survey/import'
 import { CopyButton, InlineLoader } from '@/components/ui'
+import { planDisplayName } from '@shared/billing/planCatalog.js'
+
+const AGENCY_KEYS_HINT = `Integration keys are available on ${planDisplayName('enterprise')} plans.`
 
 export function IntegrationKeysPanel({ embedded = false }) {
   const [keys, setKeys] = useState([])
@@ -23,7 +26,7 @@ export function IntegrationKeysPanel({ embedded = false }) {
       const data = await listIntegrationKeys()
       const ok = data.allowed !== false
       setAllowed(ok)
-      setBlockedReason(ok ? '' : (data.error || 'Integration keys are available on Enterprise plans.'))
+      setBlockedReason(ok ? '' : (data.error || AGENCY_KEYS_HINT))
       setKeys(data.keys || [])
     } catch (err) {
       setAllowed(false)
@@ -64,7 +67,7 @@ export function IntegrationKeysPanel({ embedded = false }) {
       <div className={embedded ? '' : 'p-6'}>
         {!embedded && <h2 className="text-lg font-bold text-ink-800 mb-2">Integration keys</h2>}
         <p className="text-sm text-ink-500">
-          {blockedReason || 'Integration keys are available on Enterprise plans.'}
+          {blockedReason || AGENCY_KEYS_HINT}
         </p>
       </div>
     )
