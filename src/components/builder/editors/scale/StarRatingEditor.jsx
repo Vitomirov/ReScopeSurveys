@@ -1,15 +1,12 @@
 import { Divider, SectionLabel, Toggle } from '@/components/ui'
+import { RATING_ICON_TYPES, RatingIcon } from '@/components/shared/RatingIcon'
 
-const ICONS = {
-  star:  { filled: '★', empty: '☆', label: 'Stars' },
-  heart: { filled: '♥', empty: '♡', label: 'Hearts' },
-  thumb: { filled: '👍', empty: '👍', label: 'Thumbs' },
-}
+const LABEL_GLYPH = { star: '★', heart: '♥', thumb: '👍' }
 
 function StarPreview({ cfg }) {
-  const { stars, allowHalf, defaultValue, icon, minLabel, maxLabel } = cfg
-  const iconSet = ICONS[icon] || ICONS.star
+  const { stars, defaultValue, icon, minLabel, maxLabel } = cfg
   const selected = defaultValue || 0
+  const iconType = icon || 'star'
 
   return (
     <div className="space-y-2">
@@ -21,10 +18,9 @@ function StarPreview({ cfg }) {
           return (
             <span
               key={i}
-              className={`text-3xl select-none ${isFilled ? 'text-yellow-400' : 'text-ink-200'}`}
-              style={{ cursor: 'pointer' }}
+              className={`select-none ${isFilled ? 'text-yellow-400' : 'text-ink-200'}`}
             >
-              {isFilled ? iconSet.filled : iconSet.empty}
+              <RatingIcon type={iconType} filled={isFilled} size={28} />
             </span>
           )
         })}
@@ -54,15 +50,18 @@ export function StarRatingEditor({ question, dispatch }) {
       <div>
         <SectionLabel>Icon type</SectionLabel>
         <div className="flex gap-2">
-          {Object.entries(ICONS).map(([key, { label, filled }]) => (
+          {Object.entries(RATING_ICON_TYPES).map(([key, { label }]) => (
             <button
               key={key}
+              type="button"
               onClick={() => update({ icon: key })}
-              className={`flex-1 flex flex-col items-center py-3 rounded-xl border-2 transition-all ${
+              className={`flex-1 flex flex-col items-center py-3 rounded-xl border-2 transition-colors ${
                 cfg.icon === key ? 'border-yellow-400 bg-yellow-50' : 'border-ink-200 hover:border-ink-300'
               }`}
             >
-              <span className="text-2xl">{filled}</span>
+              <span className="text-yellow-400">
+                <RatingIcon type={key} filled size={24} />
+              </span>
               <span className="text-xs font-medium text-ink-600 mt-1">{label}</span>
             </button>
           ))}
@@ -72,7 +71,7 @@ export function StarRatingEditor({ question, dispatch }) {
       {/* Number of icons */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <label className="text-sm font-medium text-ink-700">Number of {ICONS[cfg.icon]?.label || 'icons'}</label>
+          <label className="text-sm font-medium text-ink-700">Number of {RATING_ICON_TYPES[cfg.icon]?.label || 'icons'}</label>
           <span className="text-base font-bold text-yellow-600">{cfg.stars}</span>
         </div>
         <input
@@ -124,12 +123,12 @@ export function StarRatingEditor({ question, dispatch }) {
       {/* Labels */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className="text-xs text-ink-500 mb-1 block">Min label (1 {ICONS[cfg.icon]?.filled})</label>
+          <label className="text-xs text-ink-500 mb-1 block">Min label (1 {LABEL_GLYPH[cfg.icon] || '★'})</label>
           <input type="text" value={cfg.minLabel} onChange={e => update({ minLabel: e.target.value })}
             placeholder="Poor" className="input-base" />
         </div>
         <div>
-          <label className="text-xs text-ink-500 mb-1 block">Max label ({cfg.stars} {ICONS[cfg.icon]?.filled})</label>
+          <label className="text-xs text-ink-500 mb-1 block">Max label ({cfg.stars} {LABEL_GLYPH[cfg.icon] || '★'})</label>
           <input type="text" value={cfg.maxLabel} onChange={e => update({ maxLabel: e.target.value })}
             placeholder="Excellent" className="input-base" />
         </div>
