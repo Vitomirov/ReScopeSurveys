@@ -23,7 +23,7 @@ import { isOnDNCListAsync, loadDNCListAsync } from '@/utils/data/dncStore'
 import { checkTermination, evalBlock, buildBlockCause } from '@/utils/survey/engines/terminationEngine'
 import { resolveBranchTargetPage } from '@/utils/survey/engines/branchEngine'
 import { computeBranchAwareProgress, isLastPageOnPath } from '@/utils/survey/engines/progressEngine'
-import { panelParamsFromSearchParams } from '@shared/panelRedirect.js'
+import { panelParamsFromSearchParams } from '@shared/panel/panelRedirect.js'
 import {
   resolvePageExternalRedirect,
   openExternalRedirect,
@@ -35,7 +35,7 @@ import { buildQuestionNumberById } from '@/utils/survey/questions/questionHelper
 import { prefetchModule, prefetchCommonQuestions } from '@/utils/routing/routePrefetch'
 import { usePageNavigationLock } from '@/hooks/usePageNavigationLock'
 import { useEmbedMessaging } from '@/hooks/useEmbedMessaging'
-import { brandThemeToCssVars, ensureBrandFontLoaded } from '@shared/brandTheme.js'
+import { brandThemeToCssVars, ensureBrandFontLoaded } from '@shared/branding/brandTheme.js'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { APP_NAME } from '@/constants/ui/branding'
 import { QUESTION_LOADERS } from './questions/questionLoaders'

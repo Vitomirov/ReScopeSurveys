@@ -4,7 +4,7 @@
  * current usage against plan seat and survey caps, and refuses work when the
  * subscription is canceled, past due, or a trial that has expired.
  */
-import { maxSurveys } from '../../../../shared/planFeatures.js'
+import { maxSurveys } from '../../../../shared/billing/planFeatures.js'
 import { ensureOrgBilling } from './billingDefaults.js'
 
 const INACTIVE_STATUSES = new Set(['canceled', 'past_due'])

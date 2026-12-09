@@ -9,7 +9,7 @@ import {
   cnameTargetMatches,
   checkDomainVerificationDns,
 } from '../../../server/src/lib/platform/checkDomainVerificationDns.js'
-import { normalizeDomainVerification, SURVEY_CNAME_TARGET } from '../../../shared/domainVerification.js'
+import { normalizeDomainVerification, SURVEY_CNAME_TARGET } from '../../../shared/branding/domainVerification.js'
 import { isAllowedCaddySurveyHost, surveysHostnameForDomain } from '../../../server/src/lib/platform/caddyAsk.js'
 
 test('flattenTxtRecords joins chunked TXT values', () => {

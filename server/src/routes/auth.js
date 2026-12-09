@@ -29,7 +29,7 @@ import {
   deriveUsernameForOrg,
 } from '../lib/auth/userIdentity.js'
 import { notifyPlatformOwnersOfAccessRequest } from '../lib/auth/accountLinks.js'
-import { catalogPlan } from '../../../shared/planCatalog.js'
+import { catalogPlan } from '../../../shared/billing/planCatalog.js'
 import { loadProductSession } from '../lib/auth/productAccess.js'
 import { appendAudit } from '../lib/audit.js'
 import {

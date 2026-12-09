@@ -7,9 +7,9 @@ import {
   isEnterprisePlan,
   isPublicPathLocked,
   normalizeSurveyDomain,
-} from '@shared/surveyUrl.js'
-import { buildEmbedUrl, buildEmbedSnippet } from '@shared/embedProtocol.js'
-import { canEmbedOnOwnSites } from '@shared/planFeatures.js'
+} from '@shared/urls/surveyUrl.js'
+import { buildEmbedUrl, buildEmbedSnippet } from '@shared/branding/embedProtocol.js'
+import { canEmbedOnOwnSites } from '@shared/billing/planFeatures.js'
 
 export function ShareableSurveyUrl({ survey, planId: planIdProp, surveyDomain: surveyDomainProp }) {
   const [planId, setPlanId] = useState(planIdProp || 'starter')

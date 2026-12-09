@@ -2,7 +2,7 @@
 // Matrix answers are stored as { [rowId]: columnId | columnId[] | null }.
 // Used by condition evaluation, piping, validation, and export.
 
-import { normalizeMatrixAnswer } from '../../../../shared/matrixAnswer.js'
+import { normalizeMatrixAnswer } from '../../../../shared/survey/matrixAnswer.js'
 
 export { normalizeMatrixAnswer }
 

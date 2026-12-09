@@ -8,12 +8,12 @@ import {
   canUseSurveyThemeOverrides,
   embedOriginLimit,
   resolvePlanId,
-} from '../../../../shared/planFeatures.js'
+} from '../../../../shared/billing/planFeatures.js'
 import {
   validateBrandTheme,
   stripSurveyBrandingFields,
-} from '../../../../shared/brandTheme.js'
-import { normalizeEmbedOrigin } from '../../../../shared/embedProtocol.js'
+} from '../../../../shared/branding/brandTheme.js'
+import { normalizeEmbedOrigin } from '../../../../shared/branding/embedProtocol.js'
 
 export async function loadOrgPlanContext(prisma, organizationId) {
   const [org, subscription] = await Promise.all([

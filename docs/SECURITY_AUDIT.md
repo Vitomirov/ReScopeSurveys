@@ -108,7 +108,7 @@ The platform is **not yet enterprise-ready**. Highest residual risks are incompl
 - **`postMessage`:** targets validated parent origin only (no `*`).
 - **Public branding payload** includes `embedAllowedOrigins` for embed mode.
 
-*References:* `docker/nginx.conf`, `server/src/routes/internal.js`, `shared/embedProtocol.js`, `src/hooks/useEmbedMessaging.js`
+*References:* `docker/nginx.conf`, `server/src/routes/internal.js`, `shared/branding/embedProtocol.js`, `src/hooks/useEmbedMessaging.js`
 
 ### 3.6 Proxy, host trust & internal routes (Phase 3)
 

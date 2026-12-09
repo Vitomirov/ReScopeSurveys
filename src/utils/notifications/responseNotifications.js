@@ -1,6 +1,6 @@
 /**
  * Local-mode adapters for new-since-export notifications.
- * Counting and feed shape live in shared/responseNotifications.js.
+ * Counting and feed shape live in shared/exports/responseNotifications.js.
  */
 import {
   loadResponses,
@@ -10,7 +10,7 @@ import {
   summarizeNewForSurveys,
   buildNotificationsPayload,
   surveyIdOf,
-} from '@shared/responseNotifications.js'
+} from '@shared/exports/responseNotifications.js'
 
 export {
   countNewResponses,
@@ -27,7 +27,7 @@ export {
   surveyIdOf,
   surveyTitleOf,
   EMPTY_NOTIFICATIONS,
-} from '@shared/responseNotifications.js'
+} from '@shared/exports/responseNotifications.js'
 
 export { lastExportTimestamp }
 

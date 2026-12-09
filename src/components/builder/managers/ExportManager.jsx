@@ -21,9 +21,9 @@ import {
 import { fetchUsers } from '@/api/platform/platform'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
-import { normalizeExportCallers } from '@shared/exportCallers.js'
-import { normalizeAutoExport } from '@shared/autoExport.js'
-import { browserExportTimeZone } from '@shared/exportTimeZone.js'
+import { normalizeExportCallers } from '@shared/exports/exportCallers.js'
+import { normalizeAutoExport } from '@shared/exports/autoExport.js'
+import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
 import { useToast } from '@/components/ui'
 import { canManageUsers } from '@/utils/platform/permissions'
@@ -100,7 +100,7 @@ function formatMinutesShort(minutes) {
   return `${h} hr ${r} min`
 }
 
-/** Preset-specific “how it works” + when to choose it (matches shared/autoExport presets). */
+/** Preset-specific “how it works” + when to choose it (matches shared/exports/autoExport presets). */
 function getAutoExportPresetGuide(preset, { quietMinutes, maxWaitMinutes }) {
   const quiet = formatMinutesShort(quietMinutes)
   const maxWait = formatMinutesShort(maxWaitMinutes)

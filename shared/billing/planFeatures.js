@@ -1,7 +1,7 @@
 // ─── Subscription feature matrix (shared by client + server) ───────────────
 // Existing survey URL / domain logic lives in surveyUrl.js — do not duplicate it here.
 
-import { isEnterprisePlan } from './surveyUrl.js'
+import { isEnterprisePlan } from '../urls/surveyUrl.js'
 
 export const DEFAULT_PLAN_ID = 'free_trial'
 

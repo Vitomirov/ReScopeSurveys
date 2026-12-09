@@ -3,14 +3,14 @@
  * Read and patch the `organizations.settings` blob: survey domain, brand kit,
  * embed origins, and DNS domain verification state.
  */
-import { normalizeSurveyDomain } from '../../../../shared/surveyUrl.js'
-import { validateBrandTheme, cloneDefaultBrandTheme } from '../../../../shared/brandTheme.js'
-import { normalizeEmbedOrigin } from '../../../../shared/embedProtocol.js'
+import { normalizeSurveyDomain } from '../../../../shared/urls/surveyUrl.js'
+import { validateBrandTheme, cloneDefaultBrandTheme } from '../../../../shared/branding/brandTheme.js'
+import { normalizeEmbedOrigin } from '../../../../shared/branding/embedProtocol.js'
 import {
   normalizeDomainVerification,
   resolveVerifiedSurveyDomain,
-} from '../../../../shared/domainVerification.js'
-import { canUseCustomDomain } from '../../../../shared/planFeatures.js'
+} from '../../../../shared/branding/domainVerification.js'
+import { canUseCustomDomain } from '../../../../shared/billing/planFeatures.js'
 
 export function readSurveyDomain(settings) {
   if (!settings || typeof settings !== 'object') return ''

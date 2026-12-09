@@ -16,8 +16,8 @@ import {
 } from '@/api/platform/vendor'
 import { InlineLoader, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
-import { normalizeSurveyDomain, isEnterprisePlan } from '@shared/surveyUrl.js'
-import { catalogPlan } from '@shared/planCatalog.js'
+import { normalizeSurveyDomain, isEnterprisePlan } from '@shared/urls/surveyUrl.js'
+import { catalogPlan } from '@shared/billing/planCatalog.js'
 import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import {
   AppShell,

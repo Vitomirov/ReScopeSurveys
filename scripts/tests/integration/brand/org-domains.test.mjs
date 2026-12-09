@@ -14,7 +14,7 @@ import {
   readDomainVerification,
 } from '../../../../server/src/lib/platform/orgSettings.js'
 import { surveyMatchesRequestHost } from '../../../../server/src/lib/survey/public/surveyPublicPath.js'
-import { resolveVerifiedSurveyDomain, isDomainVerified } from '../../../../shared/domainVerification.js'
+import { resolveVerifiedSurveyDomain, isDomainVerified } from '../../../../shared/branding/domainVerification.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PORT = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8').match(/^PORT=(\d+)/m)?.[1] || '3003'

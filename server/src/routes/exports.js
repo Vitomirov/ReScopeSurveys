@@ -16,7 +16,7 @@ import { cancelAutoExportDispatch } from '../lib/exports/autoExportDispatch.js'
 import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 import { csvFilename } from '../../../shared/csv/csvFilename.js'
-import { normalizeExportCallers } from '../../../shared/exportCallers.js'
+import { normalizeExportCallers } from '../../../shared/exports/exportCallers.js'
 
 function serializeExport(row) {
   if (!row) return { timestamp: null }

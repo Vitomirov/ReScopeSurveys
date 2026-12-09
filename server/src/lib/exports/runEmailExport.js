@@ -1,9 +1,9 @@
 /**
  * Since-last-export email: manual trigger and automated dispatch.
  */
-import { canCallEmailExport } from '../../../../shared/exportCallers.js'
-import { exportTimeZoneForSurveyRecord } from '../../../../shared/exportTimeZone.js'
-import { surveyTitleOf } from '../../../../shared/responseNotifications.js'
+import { canCallEmailExport } from '../../../../shared/exports/exportCallers.js'
+import { exportTimeZoneForSurveyRecord } from '../../../../shared/exports/exportTimeZone.js'
+import { surveyTitleOf } from '../../../../shared/exports/responseNotifications.js'
 import {
   lastExportAtForSurvey,
   recordSurveyExport,

@@ -8,8 +8,8 @@ import {
   computeScheduledDueAt,
   normalizeAutoExport,
   shouldDispatchExport,
-} from '../../../shared/autoExport.js'
-import { formatCollectionWindow } from '../../../shared/exportTimeZone.js'
+} from '../../../shared/exports/autoExport.js'
+import { formatCollectionWindow } from '../../../shared/exports/exportTimeZone.js'
 import { exportDigestEmail } from '../../../server/src/lib/email/exportEmails.js'
 import { cancelAutoExportDispatch } from '../../../server/src/lib/exports/autoExportDispatch.js'
 

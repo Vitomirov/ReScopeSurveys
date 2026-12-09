@@ -1,4 +1,4 @@
-import { BRAND_PALETTE } from './shared/brandColors.js'
+import { BRAND_PALETTE } from './shared/branding/brandColors.js'
 
 /** @type {import('tailwindcss').Config} */
 export default {

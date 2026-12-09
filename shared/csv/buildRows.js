@@ -1,4 +1,4 @@
-import { collectPanelParamKeys } from '../panelRedirect.js'
+import { collectPanelParamKeys } from '../panel/panelRedirect.js'
 import { fpColumns } from './fpColumns.js'
 import { rowsToCSV, rowsToCSVLines } from './formatting.js'
 import { formatAnswer } from './formatAnswer.js'

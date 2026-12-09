@@ -3,7 +3,7 @@
  * Ensures every organization has a trial subscription row on first access —
  * idempotent create used during signup and billing route handlers.
  */
-import { DEFAULT_PLAN_ID } from '../../../../shared/planFeatures.js'
+import { DEFAULT_PLAN_ID } from '../../../../shared/billing/planFeatures.js'
 import { defaultTrialPeriod, planById } from './billingPlans.js'
 
 /** Ensure every org has a subscription row (idempotent). */

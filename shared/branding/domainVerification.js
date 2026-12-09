@@ -1,6 +1,6 @@
 // ─── Custom domain verification lifecycle (enterprise) ─────────────────────
 
-import { RESCOPESURVEYS_HOST } from './surveyUrl.js'
+import { RESCOPESURVEYS_HOST } from '../urls/surveyUrl.js'
 
 export const DOMAIN_VERIFICATION_STATUSES = ['pending', 'verified', 'failed']
 

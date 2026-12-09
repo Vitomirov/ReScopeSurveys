@@ -6,4 +6,4 @@ export {
   MAX_PASSWORD_LENGTH,
   PASSWORD_HINT,
   validatePassword,
-} from '../../../../shared/passwordPolicy.js'
+} from '../../../../shared/auth/passwordPolicy.js'

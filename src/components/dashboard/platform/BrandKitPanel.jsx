@@ -9,7 +9,7 @@ import {
   BORDER_RADIUS_OPTIONS,
   BUTTON_VARIANTS,
   validateBrandTheme,
-} from '@shared/brandTheme.js'
+} from '@shared/branding/brandTheme.js'
 import { BrandThemePreview } from '@/components/shared/branding/BrandThemePreview.jsx'
 
 const COLOR_FIELDS = [

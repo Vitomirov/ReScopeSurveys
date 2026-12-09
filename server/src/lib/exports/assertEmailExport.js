@@ -1,7 +1,7 @@
 /**
  * Enterprise plan gate for automated since-last-export email.
  */
-import { canUseEmailExport } from '../../../../shared/planFeatures.js'
+import { canUseEmailExport } from '../../../../shared/billing/planFeatures.js'
 import { assertOrgActive } from '../billing/planEnforcement.js'
 
 export async function assertEmailExportAllowed(prisma, organizationId) {

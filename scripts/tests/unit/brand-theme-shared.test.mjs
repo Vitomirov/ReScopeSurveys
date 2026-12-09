@@ -11,7 +11,7 @@ import {
   embedOriginLimit,
   maxSurveys,
   planFeatureSummary,
-} from '../../../shared/planFeatures.js'
+} from '../../../shared/billing/planFeatures.js'
 import {
   validateBrandTheme,
   mergeBrandThemes,
@@ -19,19 +19,19 @@ import {
   meetsContrast,
   stripSurveyBrandingFields,
   DEFAULT_BRAND_THEME,
-} from '../../../shared/brandTheme.js'
+} from '../../../shared/branding/brandTheme.js'
 import {
   buildEmbedUrl,
   buildEmbedSnippet,
   buildFrameAncestorsDirective,
   buildEmbedMessage,
   EMBED_EVENTS,
-} from '../../../shared/embedProtocol.js'
+} from '../../../shared/branding/embedProtocol.js'
 import {
   isDomainVerified,
   resolveVerifiedSurveyDomain,
   normalizeDomainVerification,
-} from '../../../shared/domainVerification.js'
+} from '../../../shared/branding/domainVerification.js'
 import {
   PLAN_CATALOG,
   selfServiceTargetPlanIds,
@@ -39,7 +39,7 @@ import {
   planPriceDisplay,
   normalizeSignupPlanId,
   signupIntentSummary,
-} from '../../../shared/planCatalog.js'
+} from '../../../shared/billing/planCatalog.js'
 import {
   APP_HOST,
   MARKETING_HOSTS,
@@ -48,7 +48,7 @@ import {
   usesSplitSiteHosts,
   marketingSiteOrigin,
   appSiteOrigin,
-} from '../../../shared/siteHosts.js'
+} from '../../../shared/urls/siteHosts.js'
 
 test('plan feature matrix gates by tier', () => {
   assert.equal(canUseBrandKit('free_trial'), false)

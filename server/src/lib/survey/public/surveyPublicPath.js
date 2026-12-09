@@ -11,10 +11,10 @@ import {
   previewPublicPath,
   surveyHostMatches,
   surveyPathName,
-} from '../../../../../shared/surveyUrl.js'
+} from '../../../../../shared/urls/surveyUrl.js'
 import { readEffectiveSurveyDomain } from '../../platform/orgSettings.js'
 
-export { resolvePublicPath } from '../../../../../shared/surveyUrl.js'
+export { resolvePublicPath } from '../../../../../shared/urls/surveyUrl.js'
 
 async function pathIsTaken(prisma, candidate, surveyId) {
   const existing = await prisma.survey.findFirst({

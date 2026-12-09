@@ -4,7 +4,7 @@ import { getSurvey, patchSurvey } from '@/api/survey/surveys'
 import { ApiError } from '@/api/client'
 import { useApi } from '@/config/api'
 import { clearNewSurveyDraft } from '@/utils/data/surveyDrafts'
-import { getPanelRedirectSettingsErrors } from '@shared/panelRedirect.js'
+import { getPanelRedirectSettingsErrors } from '@shared/panel/panelRedirect.js'
 
 const DEFAULT_DELAY_MS = 400
 

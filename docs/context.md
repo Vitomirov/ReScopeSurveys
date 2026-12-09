@@ -1,7 +1,7 @@
 # Rescope Surveys — Product context
 
 **Audience:** sales, pricing, investor/partner presentations.  
-**Rule:** claim only what ships today. Sources: `shared/planCatalog.js`, `shared/planFeatures.js`, builder registries, import/MCP code, and ops docs (`ARCHITECTURE.md`, `OPERATIONS.md`, `SURVEY_IMPORT.md`).
+**Rule:** claim only what ships today. Sources: `shared/billing/planCatalog.js`, `shared/billing/planFeatures.js`, builder registries, import/MCP code, and ops docs (`ARCHITECTURE.md`, `OPERATIONS.md`, `SURVEY_IMPORT.md`).
 
 Catalog dollar amounts are **marketing defaults**, not a locked public price list — plan changes are manual (`selfService: false`), and copy already says final rates are confirmed before billing.
 
@@ -153,7 +153,7 @@ Agencies should plan to export CSV into their usual analysis stack.
 
 ## 8. Plans & feature gates (for pricing)
 
-Source of truth: `shared/planCatalog.js` + `shared/planFeatures.js`.
+Source of truth: `shared/billing/planCatalog.js` + `shared/billing/planFeatures.js`.
 
 | | Free Trial | Starter | Professional | Enterprise |
 |--|-----------|---------|--------------|------------|

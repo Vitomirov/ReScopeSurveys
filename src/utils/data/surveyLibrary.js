@@ -6,7 +6,7 @@ import {
   ensureUniquePublicPath,
   surveyHostMatches,
   RESCOPESURVEYS_HOST,
-} from '@shared/surveyUrl.js'
+} from '@shared/urls/surveyUrl.js'
 
 const LIBRARY_KEY = 'sf_survey_library'
 

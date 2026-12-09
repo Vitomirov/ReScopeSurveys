@@ -19,7 +19,7 @@ import {
   isPublicPathLocked,
   ensureUniquePublicPath,
   RESCOPESURVEYS_HOST,
-} from '../../../shared/surveyUrl.js'
+} from '../../../shared/urls/surveyUrl.js'
 
 test('slugify normalizes project names', () => {
   assert.equal(slugify('Brand Tracking UK!'), 'brand-tracking-uk')

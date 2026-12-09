@@ -3,7 +3,7 @@ import { resetPassword } from '@/api/auth/account'
 import { updateSession } from '@/utils/data/authStore'
 import { nav } from '@/utils/routing/appRoute'
 import { AUTH_ACCOUNT, AUTH_VALIDATION } from '@/constants/auth/authCopy'
-import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
+import { PASSWORD_HINT, validatePassword } from '@shared/auth/passwordPolicy.js'
 import { AccountPageShell, FormNotice, PasswordField, SubmitButton } from '@/components/auth/shared/AuthFormParts.jsx'
 
 export function ResetPasswordPage({ token, onLogin, onGoHome }) {

@@ -33,7 +33,7 @@ export const AUTH_VALIDATION = {
   websiteRequired:     'Please enter your organization website.',
   nameRequired:        'Please enter your full name.',
   credentialsRequired: 'Please enter an email and password.',
-  /** Prefer validatePassword() from @shared/passwordPolicy.js for live checks. */
+  /** Prefer validatePassword() from @shared/auth/passwordPolicy.js for live checks. */
   passwordMinLength:   'Password must be at least 12 characters.',
   passwordsMismatch:   'Passwords do not match.',
   loginRequired:       'Please enter both email and password.',

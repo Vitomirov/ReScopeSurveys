@@ -2,7 +2,7 @@
  * Since-last-export digest emails (download link or empty note).
  * Same render shape as authEmails — plain text + minimal HTML, no attachments.
  */
-import { formatCollectionWindow } from '../../../../shared/exportTimeZone.js'
+import { formatCollectionWindow } from '../../../../shared/exports/exportTimeZone.js'
 
 function escapeHtml(value) {
   return String(value ?? '')

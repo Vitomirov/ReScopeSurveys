@@ -3,7 +3,7 @@
  * The client publishes a CNAME for surveys.{domain} and a TXT ownership token.
  */
 import { Resolver, resolveTxt, resolveCname, resolve4 } from 'node:dns/promises'
-import { SURVEY_CNAME_TARGET } from '../../../../shared/domainVerification.js'
+import { SURVEY_CNAME_TARGET } from '../../../../shared/branding/domainVerification.js'
 
 const PUBLIC_DNS = ['8.8.8.8', '1.1.1.1']
 

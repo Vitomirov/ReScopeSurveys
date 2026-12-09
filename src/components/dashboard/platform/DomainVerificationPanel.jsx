@@ -7,7 +7,7 @@ import {
   checkDomainVerification,
 } from '@/api/platform/billing'
 import { InlineLoader, useToast } from '@/components/ui'
-import { SURVEY_DNS_CNAME_HOST, SURVEY_DNS_TXT_HOST } from '@shared/domainVerification.js'
+import { SURVEY_DNS_CNAME_HOST, SURVEY_DNS_TXT_HOST } from '@shared/branding/domainVerification.js'
 
 export function DomainVerificationPanel({ onClose, embedded = false }) {
   const { toast } = useToast()

@@ -12,7 +12,7 @@ import {
   sanitizePanelParams,
   isPanelParamPlaceholder,
   mergeInboundParams,
-} from '../../../shared/panelRedirect.js'
+} from '../../../shared/panel/panelRedirect.js'
 
 test('normalizePanelRedirectUrlInput unwraps markdown links', () => {
   assert.equal(

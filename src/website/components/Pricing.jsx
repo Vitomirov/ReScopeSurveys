@@ -1,6 +1,6 @@
-import { MARKETING_PRICING_SECTION, listMarketingPricingPlans } from '@shared/planCatalog.js'
+import { MARKETING_PRICING_SECTION, listMarketingPricingPlans } from '@shared/billing/planCatalog.js'
 import { navMarketingHome } from '@/utils/routing/appRoute'
-import { isMarketingSiteHost, queueMarketingScroll } from '@shared/siteHosts.js'
+import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
 import { scrollToMarketingTarget } from '@/website/scrollToSection'
 import { Button } from './Button'
 

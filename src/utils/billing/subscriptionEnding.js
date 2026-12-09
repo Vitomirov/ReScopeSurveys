@@ -1,5 +1,5 @@
 /** Client dismiss storage for trial/subscription ending reminders. */
-export { getSubscriptionEndingReminder } from '@shared/subscriptionEnding.js'
+export { getSubscriptionEndingReminder } from '@shared/billing/subscriptionEnding.js'
 
 export function subscriptionEndingStorageKey(organizationId, subscription) {
   const end = subscription?.currentPeriodEnd

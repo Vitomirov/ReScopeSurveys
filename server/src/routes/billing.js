@@ -19,7 +19,7 @@ import {
   withAccessStatus,
 } from '../lib/auth/orgAccess.js'
 import { grantFromFlags, resolveProductGrant } from '../lib/auth/productAccess.js'
-import { isEnterprisePlan } from '../../../shared/surveyUrl.js'
+import { isEnterprisePlan } from '../../../shared/urls/surveyUrl.js'
 import {
   readSurveyDomain,
   readEffectiveSurveyDomain,
@@ -30,8 +30,8 @@ import {
 } from '../lib/platform/orgSettings.js'
 import { checkDomainVerificationDns } from '../lib/platform/checkDomainVerificationDns.js'
 import { sanitizeOrgBrandKit, sanitizeEmbedOrigins } from '../lib/branding/brandEnforcement.js'
-import { planFeatureSummary } from '../../../shared/planFeatures.js'
-import { normalizeDomainVerification, defaultDomainVerification } from '../../../shared/domainVerification.js'
+import { planFeatureSummary } from '../../../shared/billing/planFeatures.js'
+import { normalizeDomainVerification, defaultDomainVerification } from '../../../shared/branding/domainVerification.js'
 import {
   countOrgBillingNotifications,
   markOrgBillingSeen,
@@ -49,7 +49,7 @@ import {
   readTrialExpiredNotifiedAt,
   withTrialExpiredNotifiedAt,
 } from '../lib/billing/trialExpiryNotice.js'
-import { isTrialExpired } from '../../../shared/subscriptionEnding.js'
+import { isTrialExpired } from '../../../shared/billing/subscriptionEnding.js'
 import {
   notifyPlatformOwnersOfBillingRequest,
   sendVerificationEmail,

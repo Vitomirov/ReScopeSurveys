@@ -10,7 +10,7 @@ import { Pricing } from './components/Pricing'
 import { Steps } from './components/Steps'
 import { DemoNotice } from './components/DemoNotice'
 import { scrollToMarketingTarget } from './scrollToSection'
-import { MKT_SCROLL_STORAGE_KEY } from '@shared/siteHosts.js'
+import { MKT_SCROLL_STORAGE_KEY } from '@shared/urls/siteHosts.js'
 import './styles/marketing.css'
 
 const BUILDER_TITLE = 'Rescope Surveys — Builder'

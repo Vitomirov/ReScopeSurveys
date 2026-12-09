@@ -4,7 +4,7 @@
 import {
   mergeInboundParams,
   validatePanelRedirectUrl,
-} from '../../../../shared/panelRedirect.js'
+} from '../../../../shared/panel/panelRedirect.js'
 import { resolveQuestionRuleTarget } from './resolveQuestionRuleTarget.js'
 
 export function isSafeExternalUrl(url) {

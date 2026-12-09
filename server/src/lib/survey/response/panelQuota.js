@@ -4,7 +4,7 @@
 import {
   parseMaxCompletes,
   validatePanelRedirectUrl,
-} from '../../../../../shared/panelRedirect.js'
+} from '../../../../../shared/panel/panelRedirect.js'
 
 export function isMaxCompletesEnabled(settings) {
   const max = parseMaxCompletes(settings?.maxCompletes)

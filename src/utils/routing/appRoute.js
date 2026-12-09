@@ -18,8 +18,8 @@
 // White-label path URLs also resolve on surveys.{client}.com/{publicPath}
 // Embedded path URLs resolve on surveys.{client}.com/embed/{publicPath}
 import { useMemo, useSyncExternalStore } from 'react'
-import { parseSurveyHost } from '@shared/surveyUrl.js'
-import { normalizeSignupPlanId } from '@shared/planCatalog.js'
+import { parseSurveyHost } from '@shared/urls/surveyUrl.js'
+import { normalizeSignupPlanId } from '@shared/billing/planCatalog.js'
 import {
   ACCOUNT_LINK_VIEWS,
   appSiteOrigin,
@@ -29,7 +29,7 @@ import {
   isAppSiteHost,
   isMarketingSiteHost,
   usesSplitSiteHosts,
-} from '@shared/siteHosts.js'
+} from '@shared/urls/siteHosts.js'
 
 const DASHBOARD = {
   view: 'dashboard',

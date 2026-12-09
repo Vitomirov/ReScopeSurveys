@@ -2,7 +2,7 @@
  * Caddy on-demand TLS "ask" endpoint helpers.
  * Allows certificates only for surveys.{verified-enterprise-domain} hosts.
  */
-import { parseSurveyHost } from '../../../../shared/surveyUrl.js'
+import { parseSurveyHost } from '../../../../shared/urls/surveyUrl.js'
 import { readEffectiveSurveyDomain } from './orgSettings.js'
 
 export function surveysHostnameForDomain(domain) {

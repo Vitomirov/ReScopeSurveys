@@ -168,14 +168,17 @@ Global errors: `server/src/lib/httpErrors.js` → `publicErrorResponse()` (see [
 
 `shared/` — imported as `@shared/` (frontend) or relative path (backend):
 
-| Module | Purpose |
-|--------|---------|
-| `surveyUrl.js` | Public paths, white-label URLs, hostname parsing |
-| `planFeatures.js` | Subscription feature gates |
-| `planCatalog.js` | Plan definitions and pricing |
-| `matrixAnswer.js` | Matrix answer normalization |
-| `brandTheme.js` | Brand kit validation |
-| `domainVerification.js` | DNS verification state |
+| Folder / module | Purpose |
+|-----------------|---------|
+| `urls/` | `surveyUrl.js`, `siteHosts.js` — public paths, hosts, marketing vs app |
+| `billing/` | `planCatalog.js`, `planFeatures.js`, `subscriptionEnding.js` |
+| `branding/` | `brandTheme.js`, `brandColors.js`, `embedProtocol.js`, `domainVerification.js` |
+| `auth/` | `passwordPolicy.js` |
+| `panel/` | `panelRedirect.js` — panel params, quotas, external redirect |
+| `exports/` | CSV/email export settings, auto-export, response notification counts |
+| `csv/` | CSV row building and answer formatting |
+| `survey/` | `matrixAnswer.js`, `questionConfigDefaults.js` |
+| `surveyImport/` | Excel/text import parsers and contracts |
 
 ---
 

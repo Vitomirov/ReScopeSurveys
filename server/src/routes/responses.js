@@ -14,7 +14,7 @@ import { resolveWriteKey } from '../lib/survey/response/responseWriteKey.js'
 import { rowToEntry } from '../lib/survey/response/rowToEntry.js'
 import { touchAutoExportDispatchWithLocalFallback } from '../lib/exports/autoExportDispatch.js'
 import { assertCompleteWithinQuota } from '../lib/survey/response/panelQuota.js'
-import { parseMaxCompletes } from '../../../shared/panelRedirect.js'
+import { parseMaxCompletes } from '../../../shared/panel/panelRedirect.js'
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200

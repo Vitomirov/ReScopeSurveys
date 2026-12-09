@@ -9,7 +9,7 @@ import { DEFAULT_SCREEN_MESSAGES } from '@/constants/survey/surveyDefaults'
 import {
   getPanelRedirectSettingsErrors,
   normalizePanelRedirectUrlInput,
-} from '@shared/panelRedirect.js'
+} from '@shared/panel/panelRedirect.js'
 
 export function SurveyHeaderCard({ survey, items = [], dispatch, hasItems = false }) {
   const prevHasItemsRef = useRef(hasItems)

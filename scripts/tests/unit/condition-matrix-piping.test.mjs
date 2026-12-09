@@ -12,7 +12,7 @@ import { validateAnswer } from '../../../src/utils/survey/engines/answerValidati
 import { buildVisiblePages, visibilitySummary } from '../../../src/utils/survey/engines/visibilityEngine.js'
 import { evalBlock, buildBlockCause } from '../../../src/utils/survey/engines/terminationEngine.js'
 import { formatConditionPhraseLogicStyle, joinConditionPhrasesMultiline } from '../../../src/utils/survey/conditions/conditionSummary.js'
-import { normalizeMatrixAnswer } from '../../../shared/matrixAnswer.js'
+import { normalizeMatrixAnswer } from '../../../shared/survey/matrixAnswer.js'
 
 const row1 = 'row_1'
 const row2 = 'row_2'

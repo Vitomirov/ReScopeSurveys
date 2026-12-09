@@ -1,6 +1,6 @@
 import { nav, navMarketingHome } from '@/utils/routing/appRoute'
-import { normalizeSignupPlanId } from '@shared/planCatalog.js'
-import { isMarketingSiteHost, queueMarketingScroll } from '@shared/siteHosts.js'
+import { normalizeSignupPlanId } from '@shared/billing/planCatalog.js'
+import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
 import { scrollToMarketingTarget } from './scrollToSection'
 
 /** @typedef {'freeTrial' | 'signIn' | 'contact' | 'scrollTrial' | 'dashboard'} MarketingCtaId */

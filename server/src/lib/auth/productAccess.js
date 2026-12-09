@@ -2,7 +2,7 @@
  * Builder is always available; panel is an explicit per-user add-on that still
  * requires an active Enterprise subscription. Platform owners never get panel.
  */
-import { isEnterprisePlan } from '../../../../shared/surveyUrl.js'
+import { isEnterprisePlan } from '../../../../shared/urls/surveyUrl.js'
 import { isPlatformOwnerRole } from './roles.js'
 import { assertOrgActive } from '../billing/planEnforcement.js'
 

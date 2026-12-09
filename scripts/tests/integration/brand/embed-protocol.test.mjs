@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeApi, provisionOrg, surveyId } from '../../lib/rbacFixtures.mjs'
-import { buildEmbedUrl, buildEmbedSnippet, buildFrameAncestorsDirective } from '../../../../shared/embedProtocol.js'
+import { buildEmbedUrl, buildEmbedSnippet, buildFrameAncestorsDirective } from '../../../../shared/branding/embedProtocol.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const rootEnv = readFileSync(resolve(__dirname, '../../../../.env'), 'utf8')

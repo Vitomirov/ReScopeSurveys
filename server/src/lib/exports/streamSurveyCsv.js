@@ -2,7 +2,7 @@
  * Paginated CSV stream for a frozen export window (cheap RAM).
  */
 import { Readable } from 'node:stream'
-import { collectPanelParamKeys } from '../../../../shared/panelRedirect.js'
+import { collectPanelParamKeys } from '../../../../shared/panel/panelRedirect.js'
 import {
   buildCsvParts,
   responseToRow,

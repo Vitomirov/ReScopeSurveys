@@ -5,8 +5,8 @@ import {
   computeScheduledDueAt,
   readAutoExportFromSurveySettings,
   shouldDispatchExport,
-} from '../../../../shared/autoExport.js'
-import { surveyJsonSettings } from '../../../../shared/responseNotifications.js'
+} from '../../../../shared/exports/autoExport.js'
+import { surveyJsonSettings } from '../../../../shared/exports/responseNotifications.js'
 import { assertEmailExportAllowed } from './assertEmailExport.js'
 import { runAutomatedEmailExport } from './runEmailExport.js'
 

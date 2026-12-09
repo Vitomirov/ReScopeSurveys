@@ -1,4 +1,4 @@
-import { signupIntentSummary } from '@shared/planCatalog.js'
+import { signupIntentSummary } from '@shared/billing/planCatalog.js'
 import { AuthBrandAside, AuthBrandCompact, AuthHighlightList } from './AuthBrandAside.jsx'
 
 function PlanPrice({ price, size = 'md' }) {

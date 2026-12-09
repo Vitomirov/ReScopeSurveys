@@ -16,7 +16,7 @@ import {
   formatRelativeTime,
   feedMessage,
   hideReadNotifications,
-} from '../../../shared/responseNotifications.js'
+} from '../../../shared/exports/responseNotifications.js'
 
 const T0 = '2026-08-01T10:00:00.000Z'
 const T1 = '2026-08-01T11:00:00.000Z'

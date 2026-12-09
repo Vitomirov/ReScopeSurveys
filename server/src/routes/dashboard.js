@@ -9,7 +9,7 @@ import { resolveClientRecord, resolveTopicRecord, resolveSurveyTypeRecord } from
 import { ownerFromSurvey } from '../lib/auth/surveyOwner.js'
 import { isAdmin } from '../lib/auth/authz.js'
 import { countNewForSurveysDb } from '../lib/notifications/responseNotifications.js'
-import { canCallEmailExport, normalizeExportCallers } from '../../../shared/exportCallers.js'
+import { canCallEmailExport, normalizeExportCallers } from '../../../shared/exports/exportCallers.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 
 function surveyMeta(row, questionCount = 0, { clients = [], topics = [], surveyTypes = [] } = {}) {

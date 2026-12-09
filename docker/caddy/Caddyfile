@@ -10,7 +10,7 @@
 # the React build and proxying /api/ to the api container — unchanged.
 #
 # app.rescopesurveys.com → SaaS (login, dashboard, builder — no marketing homepage).
-# rescopesurveys.com + www → marketing site (#/home); CTAs send auth to app host (see shared/siteHosts.js).
+# rescopesurveys.com + www → marketing site (#/home); CTAs send auth to app host (see shared/urls/siteHosts.js).
 # surveys.* → public survey taker; stays embeddable (Professional+ iframe snippet).
 #
 # Full guide: docs/DEPLOY.md
