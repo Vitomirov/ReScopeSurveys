@@ -1,7 +1,6 @@
 /**
  * Since-last-export email: manual trigger and automated dispatch.
  */
-import { canCallEmailExport } from '../../../../shared/exports/exportCallers.js'
 import {
   buildExportTimestampWhere,
   capExportWindowEnd,
@@ -21,19 +20,6 @@ import {
   exportEmptyNoteEmail,
 } from '../email/exportEmails.js'
 import { cancelAutoExportDispatch } from './autoExportDispatch.js'
-
-export function assertCanCallEmailExport(reply, {
-  userId,
-  role,
-  createdById,
-  exportCallers,
-}) {
-  if (canCallEmailExport({ userId, role, createdById, exportCallers })) {
-    return true
-  }
-  reply.code(403).send({ error: 'Not allowed to email exports for this survey', code: 'FORBIDDEN' })
-  return false
-}
 
 function toDate(value, fallback = new Date()) {
   if (value instanceof Date) return value

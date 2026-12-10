@@ -20,7 +20,6 @@ export function BuilderModals({
   onCloseTest,
   onCloseExport,
   onSetSurveySetting,
-  session,
 }) {
   return (
     <>
@@ -36,7 +35,6 @@ export function BuilderModals({
             items={items}
             onClose={onCloseExport}
             onSetSurveySetting={onSetSurveySetting}
-            session={session}
           />
         </Suspense>
       )}

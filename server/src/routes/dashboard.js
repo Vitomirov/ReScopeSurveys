@@ -9,7 +9,6 @@ import { resolveClientRecord, resolveTopicRecord, resolveSurveyTypeRecord } from
 import { ownerFromSurvey } from '../lib/auth/surveyOwner.js'
 import { isAdmin } from '../lib/auth/authz.js'
 import { countNewForSurveysDb } from '../lib/notifications/responseNotifications.js'
-import { canCallEmailExport, normalizeExportCallers } from '../../../shared/exports/exportCallers.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 
 function surveyMeta(row, questionCount = 0, { clients = [], topics = [], surveyTypes = [] } = {}) {
@@ -54,17 +53,10 @@ function buildStatsMap(groups) {
 }
 
 function listingFromSql(row) {
-  let rawCallers = row.exportCallers
-  if (typeof rawCallers === 'string') {
-    try { rawCallers = JSON.parse(rawCallers) } catch { rawCallers = [] }
-  }
-  const exportCallers = normalizeExportCallers(rawCallers)
-
   return {
     id: row.id,
     updatedAt: row.updatedAt instanceof Date ? row.updatedAt : new Date(row.updatedAt),
     createdById: row.createdById,
-    exportCallers,
     survey: {
       title: row.title,
       status: row.status,
@@ -114,7 +106,6 @@ export async function registerDashboardRoutes(app) {
         COALESCE(s.survey_data->>'clientId', '') AS "clientId",
         COALESCE(s.survey_data->>'topicId', '') AS "topicId",
         COALESCE(s.survey_data->>'surveyType', '') AS "surveyType",
-        s.survey_data->'settings'->'exportCallers' AS "exportCallers",
         COALESCE((
           SELECT COUNT(*)::int
           FROM jsonb_array_elements(s.survey_items) AS elem
@@ -173,12 +164,7 @@ export async function registerDashboardRoutes(app) {
         const neu = newMap[row.id] || { newCount: 0, latestAt: null }
         return {
           ...surveyMeta(row, row.questionCount ?? 0, { clients, topics, surveyTypes }),
-          canEmailExport: orgEmailExport && canCallEmailExport({
-            userId,
-            role: request.auth.role,
-            createdById: row.createdById,
-            exportCallers: row.exportCallers,
-          }),
+          canEmailExport: orgEmailExport,
           stats: {
             ...(statsMap[row.id] || emptyStats()),
             newSinceExport: neu.newCount,

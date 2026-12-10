@@ -16,7 +16,6 @@ export function SurveyBuilder({
   initialRevision = null,
   onBackToDashboard,
   openExport = false,
-  session = null,
 }) {
   const builder = useSurveyBuilder({ initialState, initialRevision, openExport })
   const [showImportQuestions, setShowImportQuestions] = useState(false)
@@ -106,7 +105,6 @@ export function SurveyBuilder({
           key,
           value,
         })}
-        session={session}
       />
 
       <ImportQuestionsModal

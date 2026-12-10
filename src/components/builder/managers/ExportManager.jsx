@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react'
 import {
   X, Download, Filter, Clock, Loader2,
   Trash2, RefreshCw, ChevronDown, ChevronUp,
-  Calendar, BarChart3, Mail, Users,
+  Calendar, BarChart3, Mail,
 } from 'lucide-react'
 import {
   loadResponses, loadExportHistory, recordExport,
@@ -18,16 +18,13 @@ import {
   fetchLastExport, recordExportApi, emailSinceLastExport, emailExportResultMessage,
   fetchExportCapabilities,
 } from '@/api/survey/exports'
-import { fetchUsers } from '@/api/platform/platform'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
-import { normalizeExportCallers } from '@shared/exports/exportCallers.js'
 import { normalizeAutoExport } from '@shared/exports/autoExport.js'
 import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
 import { useToast } from '@/components/ui'
-import { canManageUsers } from '@/utils/platform/permissions'
 
 const STATUS_META = {
   complete:   { label: 'Complete',    color: 'text-emerald-700 bg-emerald-100 border-emerald-200' },
@@ -567,23 +564,11 @@ function ExportFiltersBar({
   filters,
   setFilters,
   lastExport,
-  exportCallers,
-  onExportCallersChange,
-  orgUsers,
-  showExportCallers,
   showAutoExport,
   autoExport,
   onAutoExportChange,
   exportTimeZone,
 }) {
-  const toggleCaller = (userId) => {
-    if (!onExportCallersChange) return
-    const next = exportCallers.includes(userId)
-      ? exportCallers.filter(id => id !== userId)
-      : [...exportCallers, userId]
-    onExportCallersChange(normalizeExportCallers(next))
-  }
-
   return (
     <div className="px-5 py-4 bg-ink-50/80 border-b border-ink-100 space-y-4">
       <div className="flex items-center gap-2">
@@ -607,43 +592,6 @@ function ExportFiltersBar({
           onAutoExportChange={onAutoExportChange}
           exportTimeZone={exportTimeZone}
         />
-      )}
-
-      {showExportCallers && (
-        <div className="rounded-xl border border-ink-200 bg-white p-3.5 space-y-2">
-          <div className="flex items-center gap-2">
-            <Users size={14} className="text-ink-500 shrink-0" />
-            <div>
-              <p className="text-sm font-semibold text-ink-800">Email export callers</p>
-              <p className="text-xs text-ink-400">
-                Admins and the survey creator can always email exports. Add employees who may use the list CTA.
-              </p>
-            </div>
-          </div>
-          {!orgUsers.length ? (
-            <p className="text-xs text-ink-400">Loading team…</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-              {orgUsers.map(u => {
-                const sel = exportCallers.includes(u.id)
-                return (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => toggleCaller(u.id)}
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-all ${
-                      sel
-                        ? 'border-brand-500 bg-brand-50 text-brand-800'
-                        : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300'
-                    }`}
-                  >
-                    {u.name || u.email}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
       )}
     </div>
   )
@@ -761,10 +709,9 @@ function ExportHistory({ history }) {
 }
 
 // ─── Main ExportManager ─────────────────────────────────────────────────────
-export function ExportManager({ survey, items, onClose, onSetSurveySetting, session = null }) {
+export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
   const surveyId = survey?.id
   const { toast } = useToast()
-  const canEditCallers = useApi && canManageUsers(session)
 
   const [filters, setFilters] = useState({
     statuses: [],
@@ -781,14 +728,8 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
   const [isExporting, setIsExporting] = useState(false)
   const [isEmailing, setIsEmailing] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
-  const [orgUsers, setOrgUsers] = useState([])
   const [defaultedSinceExport, setDefaultedSinceExport] = useState(false)
   const [planEmailExport, setPlanEmailExport] = useState(false)
-
-  const exportCallers = useMemo(
-    () => normalizeExportCallers(survey?.settings?.exportCallers),
-    [survey?.settings?.exportCallers],
-  )
 
   const autoExport = useMemo(
     () => normalizeAutoExport(survey?.settings?.autoExport),
@@ -827,17 +768,6 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
       .catch(() => setPlanEmailExport(false))
   }, [])
 
-  const showExportCallers = canEditCallers && planEmailExport
-
-  useEffect(() => {
-    if (!showExportCallers) return
-    let alive = true
-    fetchUsers()
-      .then(users => { if (alive) setOrgUsers(users || []) })
-      .catch(() => { if (alive) setOrgUsers([]) })
-    return () => { alive = false }
-  }, [showExportCallers])
-
   const localResponses = useMemo(() => loadResponses(surveyId), [surveyId, tick])
   const allResponses   = useApi ? apiResponses : localResponses
   const exportHistory = useMemo(() => loadExportHistory(surveyId),         [surveyId, tick])
@@ -850,10 +780,6 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
     setFilters(f => ({ ...f, ...applyDatePreset('since-export', lastExport) }))
     setDefaultedSinceExport(true)
   }, [lastExport, defaultedSinceExport])
-
-  const handleExportCallersChange = useCallback((next) => {
-    onSetSurveySetting?.('exportCallers', next)
-  }, [onSetSurveySetting])
 
   const exportTimeZone = survey?.settings?.exportTimeZone || null
 
@@ -1015,10 +941,6 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting, sess
             filters={filters}
             setFilters={setFilters}
             lastExport={lastExport}
-            exportCallers={exportCallers}
-            onExportCallersChange={handleExportCallersChange}
-            orgUsers={orgUsers}
-            showExportCallers={showExportCallers}
             showAutoExport={useApi && planEmailExport}
             autoExport={autoExport}
             onAutoExportChange={handleAutoExportChange}

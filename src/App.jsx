@@ -449,7 +449,6 @@ export default function App() {
             initialRevision={entry?.revision ?? null}
             onBackToDashboard={back}
             openExport={openExport}
-            session={session}
           />
         </Page>
       </OrgAppShell>

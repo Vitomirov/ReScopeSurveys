@@ -8,15 +8,11 @@ import {
   lastExportAtForSurvey,
   recordSurveyExport,
 } from '../lib/notifications/responseNotifications.js'
-import {
-  assertCanCallEmailExport,
-  runManualEmailExport,
-} from '../lib/exports/runEmailExport.js'
+import { runManualEmailExport } from '../lib/exports/runEmailExport.js'
 import { cancelAutoExportDispatch } from '../lib/exports/autoExportDispatch.js'
 import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 import { csvFilename } from '../../../shared/csv/csvFilename.js'
-import { normalizeExportCallers } from '../../../shared/exports/exportCallers.js'
 
 function serializeExport(row) {
   if (!row) return { timestamp: null }
@@ -84,13 +80,6 @@ export async function registerExportRoutes(app) {
       return reply.code(403).send({ error: gate.error, code: gate.code })
     }
 
-    if (!assertCanCallEmailExport(reply, {
-      userId: request.auth.userId,
-      role: request.auth.role,
-      createdById: survey.createdById,
-      exportCallers: normalizeExportCallers(survey.survey?.settings?.exportCallers),
-    })) return
-
     const {
       statuses,
       dateFrom,
@@ -130,7 +119,7 @@ export async function registerExportRoutes(app) {
     )
     if (!survey) return
 
-    // Any staff who can access the survey may download; email CTA stays allowlist-gated.
+    // Any staff who can access the survey may download the frozen CSV.
     const exportRow = await app.prisma.surveyExport.findFirst({
       where: {
         id: request.params.exportId,
