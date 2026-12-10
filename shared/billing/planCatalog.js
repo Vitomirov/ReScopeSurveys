@@ -52,14 +52,14 @@ export const PLAN_CATALOG = {
     tier: 2,
     selfService: false,
     highlights: [
-      'Everything in Starter · up to 5 users',
+      'Everything in Starter · up to 15 users',
       'All 20 question types (matrix, MaxDiff, card sort, cascades, sliders, and more)',
       'Skip/branch logic, screen-outs, piping & in-builder branch test runner',
       '"Since last export" incremental CSV & automated per-survey DNC scrubbing',
       'Device fingerprinting (up to 1,000 calls/day) · duplicate email prevention',
     ],
     marketingDescription:
-      'Small fieldwork teams (3–8 staff) building full recruitment screeners manually.',
+      'Small fieldwork teams building full recruitment screeners manually.',
     showOnPricingPage: true,
     marketingFeatured: true,
     marketingCta: 'signup',
@@ -74,7 +74,7 @@ export const PLAN_CATALOG = {
     tier: 3,
     selfService: false,
     highlights: [
-      'Everything in Pro · up to 10+ users (expandable on quote)',
+      'Everything in Pro · unlimited users (expandable on quote)',
       'Structured Excel/CSV import & BYOK Claude MCP / HTTP Import API',
       'Agency logo, theme colors & custom survey domain (surveys.youragency.com)',
       'Panel Management module included up to 15,000 panelists',
@@ -105,7 +105,7 @@ export const MARKETING_PRICING_SECTION = {
 export const MARKETING_PLAN_MATRIX = {
   title: 'Compare capabilities',
   rows: [
-    { feature: 'User accounts included', values: ['Up to 3', 'Up to 5', 'Up to 10+'] },
+    { feature: 'User accounts included', values: ['Up to 3', 'Up to 15', 'Unlimited'] },
     { feature: 'Surveys & responses', values: ['Unlimited', 'Unlimited', 'Unlimited'] },
     { feature: 'Question types', values: ['9 core types', 'All 20 types', 'All 20 types'] },
     {
@@ -121,9 +121,10 @@ export const MARKETING_PLAN_MATRIX = {
       values: ['—', 'Up to 1,000/day', 'Up to 1,000/day (unlimited opt.)'],
     },
     {
-      feature: '"Since last export" & DNC CSV scrubbing',
+      feature: '"Since last export" & Do Not Contact CSV scrubbing',
       values: ['—', 'Included', 'Included'],
     },
+
     { feature: 'Structured Excel / CSV survey import', values: ['—', '—', 'Included'] },
     { feature: 'Direct AI connector (BYOK Claude MCP & API)', values: ['—', '—', 'Included'] },
     {
@@ -134,7 +135,11 @@ export const MARKETING_PLAN_MATRIX = {
       feature: 'Connected Panel Management module',
       values: ['—', '—', 'Up to 15k panelists'],
     },
-    { feature: 'Self-hosted single-tenant Docker', values: ['—', '—', 'Custom quote'] },
+    {
+      feature: 'Automated email export',
+      values: ['—', '—', 'Custom quote'],
+    },
+    { feature: 'Self-hosted single-tenant VPS instance', values: ['—', '—', 'Custom quote'] },
   ],
 }
 

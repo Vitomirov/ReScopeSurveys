@@ -63,7 +63,7 @@ export function Pricing({ isAuthenticated }) {
     <section id={MARKETING_PRICING_SECTION.id}>
       <div className="wrap">
         <SectionHead
-          align="center"
+          align="left"
           eyebrow={MARKETING_PRICING_SECTION.eyebrow}
           title={MARKETING_PRICING_SECTION.title}
           subtitle={MARKETING_PRICING_SECTION.subtitle}

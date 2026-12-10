@@ -9,7 +9,6 @@ import { Header } from './components/Header'
 import { Hero } from './components/Hero'
 import { Pricing } from './components/Pricing'
 import { Steps } from './components/Steps'
-import { DemoNotice } from './components/DemoNotice'
 import { scrollToMarketingTarget } from './scrollToSection'
 import { MKT_SCROLL_STORAGE_KEY } from '@shared/urls/siteHosts.js'
 import './styles/marketing.css'
@@ -59,7 +58,6 @@ export function MarketingPage({ isAuthenticated = false }) {
 
   return (
     <div className="mkt-site">
-      <DemoNotice />
       <Header isAuthenticated={isAuthenticated} onNavHash={onNavHash} />
       <main className="mkt-main">
         <Hero isAuthenticated={isAuthenticated} onNavHash={onNavHash} />

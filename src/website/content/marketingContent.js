@@ -134,7 +134,7 @@ export const MARKETING_FEATURES = {
     {
       tag: 'Data quality & export',
       title: 'Incremental CSV Exports & Fingerprinting',
-      body: 'Export only new Complete and Terminated responses since your last download, protected by unique email checks and device fingerprinting.',
+      body: 'Automate new complete and/or terminated exports incrementally or configure email exports for each team member included in the project process.',
     },
   ],
 }
@@ -154,7 +154,7 @@ export const MARKETING_STEPS = {
     {
       num: '02',
       title: 'Load your exclusion list',
-      body: 'Attach a DNC or exclusion CSV to the survey so ineligible respondents are screened out automatically.',
+      body: 'Attach a DNC (Do Not Contact) or exclusion CSV to the survey so ineligible respondents are screened out automatically.',
     },
     {
       num: '03',
@@ -199,13 +199,4 @@ export const MARKETING_FOOTER = {
     { label: 'Privacy Policy', href: 'https://rescopesurveys.com/privacy' },
     { label: 'Terms of Service', href: 'https://rescopesurveys.com/terms' },
   ],
-}
-
-/** Shown once until dismissed — remove when the public site is launch-ready. */
-export const MARKETING_DEMO_NOTICE = {
-  storageKey: 'rescope.mktDemoNoticeDismissed',
-  title: 'Demo preview',
-  body:
-    'This website is under active development. Some content, pricing, and layout details are placeholders and may change. Thanks for your understanding.',
-  dismissLabel: 'Close notice',
 }
