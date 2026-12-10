@@ -1,3 +1,5 @@
+import { responseMatchesExportFilters } from '@shared/exports/exportFilters.js'
+
 // ─── Keys ──────────────────────────────────────────────────────────────────
 
 const responsesKey   = (surveyId) => `sf_responses_${surveyId}`
@@ -134,30 +136,7 @@ export function lastExportTimestamp(surveyId) {
  *   sinceLastExport: string|null    - ISO timestamp; only rows AFTER this
  */
 export function applyFilters(responses, filters = {}) {
-  let result = [...responses]
-
-  if (filters.statuses?.length) {
-    result = result.filter(r => filters.statuses.includes(r.status))
-  }
-
-  if (filters.dateFrom) {
-    const from = new Date(filters.dateFrom)
-    from.setHours(0, 0, 0, 0)
-    result = result.filter(r => new Date(r.timestamp) >= from)
-  }
-
-  if (filters.dateTo) {
-    const to = new Date(filters.dateTo)
-    to.setHours(23, 59, 59, 999)
-    result = result.filter(r => new Date(r.timestamp) <= to)
-  }
-
-  if (filters.sinceLastExport) {
-    const cutoff = new Date(filters.sinceLastExport)
-    result = result.filter(r => new Date(r.timestamp) > cutoff)
-  }
-
-  return result
+  return responses.filter(r => responseMatchesExportFilters(r, filters))
 }
 
 // ─── Unique ID ─────────────────────────────────────────────────────────────

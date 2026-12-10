@@ -18,10 +18,16 @@ export async function recordExportApi(surveyId, { rowCount, filters } = {}) {
   })
 }
 
-/** Email since-last-export digest (or empty note) to the caller. */
-export async function emailSinceLastExport(surveyId, { statuses } = {}) {
+/** Email export digest (or empty note) to the caller; filters match Export Manager. */
+export async function emailSinceLastExport(surveyId, filters = {}) {
   const body = {}
-  if (Array.isArray(statuses) && statuses.length) body.statuses = statuses
+  if (Array.isArray(filters.statuses) && filters.statuses.length) {
+    body.statuses = filters.statuses
+  }
+  if (filters.dateFrom) body.dateFrom = filters.dateFrom
+  if (filters.dateTo) body.dateTo = filters.dateTo
+  if (filters.sinceLastExport) body.sinceLastExport = filters.sinceLastExport
+  if (filters.allTime) body.allTime = true
   return apiFetch(`/api/surveys/${encodeURIComponent(surveyId)}/exports/email`, {
     method: 'POST',
     body,

@@ -121,7 +121,7 @@ export const MARKETING_PLAN_MATRIX = {
       values: ['—', 'Up to 1,000/day', 'Up to 1,000/day (unlimited opt.)'],
     },
     {
-      feature: '"Since last export" & Do Not Contact CSV scrubbing',
+      feature: '"Since last export" & Exclusion list CSV scrubbing',
       values: ['—', 'Included', 'Included'],
     },
 

@@ -91,7 +91,13 @@ export async function registerExportRoutes(app) {
       exportCallers: normalizeExportCallers(survey.survey?.settings?.exportCallers),
     })) return
 
-    const { statuses } = request.body ?? {}
+    const {
+      statuses,
+      dateFrom,
+      dateTo,
+      sinceLastExport,
+      allTime,
+    } = request.body ?? {}
     try {
       const result = await runManualEmailExport(app, {
         survey,
@@ -102,6 +108,10 @@ export async function registerExportRoutes(app) {
           name: request.auth.user?.name,
         },
         statuses,
+        dateFrom,
+        dateTo,
+        sinceLastExport,
+        allTime,
       })
       return reply.code(200).send(result)
     } catch (err) {

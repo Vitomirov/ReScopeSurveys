@@ -1,6 +1,10 @@
 /**
  * Automated CSV export delivery presets (quiet window + max-wait cap).
  */
+import {
+  normalizeExportDateFields,
+  normalizeExportStatuses,
+} from './exportFilters.js'
 
 export const AUTO_EXPORT_PRESETS = {
   smart: { quietMinutes: 15, maxWaitMinutes: 60 },
@@ -29,6 +33,8 @@ export function normalizeAutoExport(raw) {
     }
     : { ...AUTO_EXPORT_PRESETS[preset] }
 
+  const dates = normalizeExportDateFields(input)
+
   return {
     enabled,
     preset,
@@ -36,6 +42,9 @@ export function normalizeAutoExport(raw) {
     maxWaitMinutes: base.maxWaitMinutes,
     quietMs: base.quietMinutes * 60_000,
     maxWaitMs: base.maxWaitMinutes * 60_000,
+    statuses: normalizeExportStatuses(input.statuses),
+    dateFrom: dates.dateFrom,
+    dateTo: dates.dateTo,
   }
 }
 

@@ -2,8 +2,16 @@
  * Since-last-export email: manual trigger and automated dispatch.
  */
 import { canCallEmailExport } from '../../../../shared/exports/exportCallers.js'
+import {
+  buildExportTimestampWhere,
+  capExportWindowEnd,
+  normalizeExportDateFields,
+  normalizeExportStatuses,
+  resolveExportWindow,
+} from '../../../../shared/exports/exportFilters.js'
+import { readAutoExportFromSurveySettings } from '../../../../shared/exports/autoExport.js'
 import { exportTimeZoneForSurveyRecord } from '../../../../shared/exports/exportTimeZone.js'
-import { surveyTitleOf } from '../../../../shared/exports/responseNotifications.js'
+import { surveyJsonSettings, surveyTitleOf } from '../../../../shared/exports/responseNotifications.js'
 import {
   lastExportAtForSurvey,
   recordSurveyExport,
@@ -13,8 +21,6 @@ import {
   exportEmptyNoteEmail,
 } from '../email/exportEmails.js'
 import { cancelAutoExportDispatch } from './autoExportDispatch.js'
-
-const ALLOWED_STATUSES = new Set(['complete', 'terminated', 'partial', 'dnc'])
 
 export function assertCanCallEmailExport(reply, {
   userId,
@@ -29,12 +35,6 @@ export function assertCanCallEmailExport(reply, {
   return false
 }
 
-function normalizeStatuses(raw) {
-  if (raw == null || !Array.isArray(raw)) return null
-  const cleaned = raw.filter(s => ALLOWED_STATUSES.has(s))
-  return cleaned.length ? cleaned : null
-}
-
 function toDate(value, fallback = new Date()) {
   if (value instanceof Date) return value
   if (value == null) return fallback
@@ -42,18 +42,22 @@ function toDate(value, fallback = new Date()) {
   return Number.isNaN(d.getTime()) ? fallback : d
 }
 
-async function countNewSinceExport(prisma, {
+async function countInExportWindow(prisma, {
   organizationId,
   surveyId,
   windowFrom,
+  windowTo,
+  fromInclusive = false,
   statuses = null,
 }) {
+  const normalized = normalizeExportStatuses(statuses)
+  const timestamp = buildExportTimestampWhere(windowFrom, windowTo, fromInclusive)
   return prisma.response.count({
     where: {
       organizationId,
       surveyId,
-      ...(windowFrom ? { timestamp: { gt: windowFrom } } : {}),
-      ...(statuses?.length ? { status: { in: statuses } } : {}),
+      ...(timestamp ? { timestamp } : {}),
+      ...(normalized.length ? { status: { in: normalized } } : {}),
     },
   })
 }
@@ -69,16 +73,21 @@ function buildExportFilters({
   source,
   collectionFrom,
   collectionTo,
+  dateFrom,
+  dateTo,
 }) {
   const fromIso = windowFrom ? windowFrom.toISOString() : null
   const toIso = windowTo.toISOString()
   const collFromIso = collectionFrom.toISOString()
   const collToIso = collectionTo.toISOString()
+  const dates = normalizeExportDateFields({ dateFrom, dateTo })
   return {
-    sinceLastExport: true,
+    sinceLastExport: Boolean(fromIso),
     windowFrom: fromIso,
     windowTo: toIso,
-    statuses: statuses || [],
+    statuses: normalizeExportStatuses(statuses),
+    dateFrom: dates.dateFrom || null,
+    dateTo: dates.dateTo || null,
     source,
     collectionFrom: collFromIso,
     collectionTo: collToIso,
@@ -151,16 +160,32 @@ export async function runManualEmailExport(app, {
   organizationId,
   caller,
   statuses: rawStatuses = null,
+  dateFrom = '',
+  dateTo = '',
+  sinceLastExport = null,
+  allTime = false,
 }) {
-  const statuses = normalizeStatuses(rawStatuses)
+  const statuses = normalizeExportStatuses(rawStatuses)
+  const dates = normalizeExportDateFields({ dateFrom, dateTo })
   const last = await lastExportAtForSurvey(app.prisma, survey.id)
-  const windowFrom = last?.exportedAt ?? null
-  const windowTo = new Date()
+  const lastAt = last?.exportedAt ?? null
 
-  const newCount = await countNewSinceExport(app.prisma, {
+  const bounds = resolveExportWindow({
+    lastExportAt: lastAt,
+    dateFrom: dates.dateFrom,
+    dateTo: dates.dateTo,
+    sinceLastExport,
+    allTime: Boolean(allTime),
+    now: new Date(),
+  })
+  const { windowFrom, windowTo, fromInclusive } = bounds
+
+  const newCount = await countInExportWindow(app.prisma, {
     organizationId,
     surveyId: survey.id,
     windowFrom,
+    windowTo,
+    fromInclusive,
     statuses,
   })
 
@@ -189,6 +214,8 @@ export async function runManualEmailExport(app, {
     source: 'email',
     collectionFrom,
     collectionTo: windowTo,
+    dateFrom: dates.dateFrom,
+    dateTo: dates.dateTo,
   })
 
   return sendDigest(app, {
@@ -209,15 +236,32 @@ export async function runAutomatedEmailExport(app, {
   collectionFrom,
   collectionTo,
 }) {
+  const settings = readAutoExportFromSurveySettings(surveyJsonSettings(survey))
+  const statuses = settings.statuses
+  const dates = normalizeExportDateFields(settings)
+
   const last = await lastExportAtForSurvey(app.prisma, survey.id)
-  const windowFrom = last?.exportedAt ?? null
-  const windowTo = toDate(collectionTo)
+  const lastAt = last?.exportedAt ?? null
+  const windowToCap = toDate(collectionTo)
+
+  let bounds = resolveExportWindow({
+    lastExportAt: lastAt,
+    dateFrom: dates.dateFrom,
+    dateTo: dates.dateTo,
+    sinceLastExport: null,
+    now: windowToCap,
+  })
+  bounds = capExportWindowEnd(bounds, windowToCap)
+  const { windowFrom, windowTo, fromInclusive } = bounds
   const collFrom = toDate(collectionFrom)
 
-  const newCount = await countNewSinceExport(app.prisma, {
+  const newCount = await countInExportWindow(app.prisma, {
     organizationId,
     surveyId: survey.id,
     windowFrom,
+    windowTo,
+    fromInclusive,
+    statuses,
   })
 
   if (newCount === 0) {
@@ -227,10 +271,12 @@ export async function runAutomatedEmailExport(app, {
   const filters = buildExportFilters({
     windowFrom,
     windowTo,
-    statuses: [],
+    statuses,
     source: 'auto',
     collectionFrom: collFrom,
     collectionTo: windowTo,
+    dateFrom: dates.dateFrom,
+    dateTo: dates.dateTo,
   })
 
   return sendDigest(app, {

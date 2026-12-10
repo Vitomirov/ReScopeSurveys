@@ -28,6 +28,19 @@ test('normalizeAutoExport instant preset', () => {
   assert.equal(n.maxWaitMs, 0)
 })
 
+test('normalizeAutoExport preserves delivery filters', () => {
+  const n = normalizeAutoExport({
+    enabled: true,
+    preset: 'smart',
+    statuses: ['complete', 'invalid'],
+    dateFrom: '2026-08-01',
+    dateTo: 'bad',
+  })
+  assert.deepEqual(n.statuses, ['complete'])
+  assert.equal(n.dateFrom, '2026-08-01')
+  assert.equal(n.dateTo, '')
+})
+
 test('scenario 1: low traffic dispatches after quiet window', () => {
   const anchor = new Date('2026-08-01T10:00:00.000Z')
   const last = new Date('2026-08-01T10:00:00.000Z')
