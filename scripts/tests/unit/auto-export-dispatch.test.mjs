@@ -8,6 +8,7 @@ import {
   computeScheduledDueAt,
   normalizeAutoExport,
   shouldDispatchExport,
+  toStoredAutoExport,
 } from '../../../shared/exports/autoExport.js'
 import { formatCollectionWindow } from '../../../shared/exports/exportTimeZone.js'
 import { exportDigestEmail } from '../../../server/src/lib/email/exportEmails.js'
@@ -39,6 +40,19 @@ test('normalizeAutoExport preserves delivery filters', () => {
   assert.deepEqual(n.statuses, ['complete'])
   assert.equal(n.dateFrom, '2026-08-01')
   assert.equal(n.dateTo, '')
+})
+
+test('toStoredAutoExport omits custom timing unless preset is custom', () => {
+  const smart = toStoredAutoExport(normalizeAutoExport({ enabled: true, preset: 'smart' }))
+  assert.equal(smart.quietMinutes, undefined)
+  const custom = toStoredAutoExport(normalizeAutoExport({
+    enabled: true,
+    preset: 'custom',
+    quietMinutes: 10,
+    maxWaitMinutes: 90,
+  }))
+  assert.equal(custom.quietMinutes, 10)
+  assert.equal(custom.maxWaitMinutes, 90)
 })
 
 test('scenario 1: low traffic dispatches after quiet window', () => {

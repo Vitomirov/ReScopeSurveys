@@ -1,5 +1,5 @@
 /**
- * Since-last-export digest emails (download link or empty note).
+ * Since-last-export digest emails (CSV download link).
  * Same render shape as authEmails — plain text + minimal HTML, no attachments.
  */
 import { formatCollectionWindow } from '../../../../shared/exports/exportTimeZone.js'
@@ -97,20 +97,6 @@ export function exportDigestEmail({
       cta: 'Download CSV',
       link,
       footer,
-    }),
-  }
-}
-
-export function exportEmptyNoteEmail({ surveyTitle, callerName }) {
-  const title = surveyTitle || 'Survey'
-  return {
-    subject: `${title}: no new responses since last export`,
-    ...render({
-      heading: `${title} — nothing new`,
-      intro: `Hi ${callerName || 'there'}, there are no new responses since the last export for this survey.`,
-      cta: null,
-      link: null,
-      footer: 'You will get a download link the next time new responses arrive and you run email export again.',
     }),
   }
 }

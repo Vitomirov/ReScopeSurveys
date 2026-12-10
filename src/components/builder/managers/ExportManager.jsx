@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
 import {
-  X, Download, Filter, Clock, Loader2,
+  X, Download, Clock, Loader2,
   Trash2, RefreshCw, ChevronDown, ChevronUp,
   Calendar, BarChart3, Mail,
 } from 'lucide-react'
@@ -20,11 +20,18 @@ import {
 } from '@/api/survey/exports'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
-import { normalizeAutoExport } from '@shared/exports/autoExport.js'
+import { normalizeAutoExport, toStoredAutoExport } from '@shared/exports/autoExport.js'
 import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
 import { useToast } from '@/components/ui'
+
+const EMPTY_EXPORT_FILTERS = Object.freeze({
+  statuses: [],
+  dateFrom: '',
+  dateTo: '',
+  sinceLastExport: null,
+})
 
 const STATUS_META = {
   complete:   { label: 'Complete',    color: 'text-emerald-700 bg-emerald-100 border-emerald-200' },
@@ -111,7 +118,7 @@ function getAutoExportPresetGuide(preset, { quietMinutes, maxWaitMinutes }) {
         howItWorks: [
           'Every new response sends one email to the survey creator with a CSV download link.',
           'There is no quiet window — bursts produce one email per response.',
-          'Use manual “Email new responses” below when you want a one-off send without waiting for automation.',
+          'Use manual export when you want a one-off CSV or email without waiting for automation.',
         ],
       }
     case 'quiet':
@@ -194,27 +201,76 @@ function isAllTimeDateFilter(filters) {
 
 function describeEmailExportAction(filters) {
   const datePart = describeDateFilter(filters)
-  if (filters.sinceLastExport && !filters.dateFrom && !filters.dateTo) {
-    return { button: 'Email new responses', hint: 'Since last export · uses status filters above' }
+  const sinceOnly = filters.sinceLastExport && !filters.dateFrom && !filters.dateTo
+  if (sinceOnly) {
+    return { button: 'Email new responses', hint: 'Since last export · status filters apply' }
   }
-  if (isAllTimeDateFilter(filters)) {
-    return {
-      button: 'Email filtered responses',
-      hint: filters.statuses.length
+  if (isAllTimeDateFilter(filters) || datePart || filters.statuses.length) {
+    let hint = `Same filters as preview${datePart ? ` · ${datePart}` : ''}`
+    if (isAllTimeDateFilter(filters)) {
+      hint = filters.statuses.length
         ? 'All time · same status filters as preview'
-        : 'All responses (all time)',
+        : 'All responses (all time)'
     }
-  }
-  if (datePart || filters.statuses.length) {
-    return {
-      button: 'Email filtered responses',
-      hint: `Same filters as preview${datePart ? ` · ${datePart}` : ''}`,
-    }
+    return { button: 'Email filtered responses', hint }
   }
   return { button: 'Email new responses', hint: 'Responses since last export' }
 }
 
+function buildFilterSummary(filters) {
+  const parts = []
+  if (filters.statuses.length) parts.push(filters.statuses.join(', '))
+  const datePart = describeDateFilter(filters)
+  if (datePart) parts.push(datePart)
+  return parts.length ? parts.join(' · ') : 'All responses'
+}
+
+function manualEmailPayload(filters) {
+  return {
+    statuses: filters.statuses,
+    dateFrom: filters.dateFrom || undefined,
+    dateTo: filters.dateTo || undefined,
+    sinceLastExport: filters.sinceLastExport || undefined,
+    allTime: isAllTimeDateFilter(filters) || undefined,
+  }
+}
+
+function deliveryFiltersFromAuto(autoExport) {
+  return {
+    statuses: autoExport.statuses || [],
+    dateFrom: autoExport.dateFrom || '',
+    dateTo: autoExport.dateTo || '',
+    sinceLastExport: null,
+  }
+}
+
 const AUTO_DATE_PRESETS = DATE_PRESETS.filter(p => p.id !== 'since-export')
+
+function ExportSectionCard({
+  icon: Icon,
+  title,
+  description,
+  action = null,
+  children,
+}) {
+  return (
+    <section className="rounded-2xl border border-ink-200 bg-white shadow-sm overflow-hidden">
+      <div className="flex flex-wrap items-start gap-3 px-4 py-3.5 border-b border-ink-100 bg-gradient-to-r from-ink-50/90 to-white">
+        <div className="w-9 h-9 rounded-xl bg-brand-600/10 text-brand-700 flex items-center justify-center shrink-0">
+          <Icon size={17} strokeWidth={2.25} />
+        </div>
+        <div className="flex-1 min-w-[12rem]">
+          <h3 className="text-sm font-bold text-ink-800">{title}</h3>
+          {description ? (
+            <p className="text-xs text-ink-500 mt-0.5 leading-relaxed max-w-prose">{description}</p>
+          ) : null}
+        </div>
+        {action ? <div className="shrink-0 ml-auto">{action}</div> : null}
+      </div>
+      <div className="p-4 space-y-4">{children}</div>
+    </section>
+  )
+}
 
 // ─── Filters panel ─────────────────────────────────────────────────────────
 function ExportStatusAndDateFilters({
@@ -223,7 +279,6 @@ function ExportStatusAndDateFilters({
   lastExport = null,
   datePresets = DATE_PRESETS,
   showActiveChips = false,
-  onClearAll,
 }) {
   const datePreset = getDatePreset(filters)
   const dateSummary = describeDateFilter(filters)
@@ -242,8 +297,7 @@ function ExportStatusAndDateFilters({
   const clearDateFilter = () =>
     setFilters(f => ({ ...f, dateFrom: '', dateTo: '', sinceLastExport: null }))
 
-  const clearAll = onClearAll || (() =>
-    setFilters({ statuses: [], dateFrom: '', dateTo: '', sinceLastExport: null }))
+  const clearAll = () => setFilters({ ...EMPTY_EXPORT_FILTERS })
 
   return (
     <div className="space-y-4">
@@ -382,6 +436,32 @@ function ExportStatusAndDateFilters({
   )
 }
 
+function AutoExportToggle({ enabled, onChange }) {
+  return (
+    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+      <span className="text-xs font-semibold text-ink-600">{enabled ? 'On' : 'Off'}</span>
+      <input
+        type="checkbox"
+        checked={Boolean(enabled)}
+        onChange={e => onChange(e.target.checked)}
+        className="sr-only"
+      />
+      <span
+        className={`relative inline-flex h-6 w-10 items-center rounded-full transition-colors ${
+          enabled ? 'bg-emerald-600' : 'bg-ink-200'
+        }`}
+        aria-hidden
+      >
+        <span
+          className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
+            enabled ? 'translate-x-5' : 'translate-x-1'
+          }`}
+        />
+      </span>
+    </label>
+  )
+}
+
 function AutomatedExportPanel({
   autoExport,
   onAutoExportChange,
@@ -393,46 +473,19 @@ function AutomatedExportPanel({
     quietMinutes: autoExport.quietMinutes,
     maxWaitMinutes: autoExport.maxWaitMinutes,
   })
+  const enabled = Boolean(autoExport.enabled)
 
   const applyPatch = (patch) => {
-    const merged = normalizeAutoExport({
-      enabled: autoExport.enabled,
-      preset: autoExport.preset,
-      quietMinutes: autoExport.quietMinutes,
-      maxWaitMinutes: autoExport.maxWaitMinutes,
-      statuses: autoExport.statuses,
-      dateFrom: autoExport.dateFrom,
-      dateTo: autoExport.dateTo,
-      ...patch,
-    })
-    const stored = {
-      enabled: merged.enabled,
-      preset: merged.preset,
-      statuses: merged.statuses,
-      dateFrom: merged.dateFrom,
-      dateTo: merged.dateTo,
-    }
-    if (merged.preset === 'custom') {
-      stored.quietMinutes = merged.quietMinutes
-      stored.maxWaitMinutes = merged.maxWaitMinutes
-    }
-    onAutoExportChange(stored)
+    onAutoExportChange(toStoredAutoExport(normalizeAutoExport({ ...autoExport, ...patch })))
   }
 
-  const deliveryFilters = useMemo(() => ({
-    statuses: autoExport.statuses || [],
-    dateFrom: autoExport.dateFrom || '',
-    dateTo: autoExport.dateTo || '',
-    sinceLastExport: null,
-  }), [autoExport.statuses, autoExport.dateFrom, autoExport.dateTo])
+  const deliveryFilters = useMemo(
+    () => deliveryFiltersFromAuto(autoExport),
+    [autoExport],
+  )
 
   const setDeliveryFilters = (updater) => {
-    const base = {
-      statuses: autoExport.statuses || [],
-      dateFrom: autoExport.dateFrom || '',
-      dateTo: autoExport.dateTo || '',
-      sinceLastExport: null,
-    }
+    const base = deliveryFiltersFromAuto(autoExport)
     const next = typeof updater === 'function' ? updater(base) : { ...base, ...updater }
     applyPatch({
       statuses: next.statuses,
@@ -441,159 +494,120 @@ function AutomatedExportPanel({
     })
   }
 
-  return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Mail size={15} className="text-emerald-700 shrink-0" />
-          <div>
-            <p className="text-sm font-semibold text-ink-800">Automated delivery</p>
-            <p className="text-xs text-ink-500">
-              Email the survey creator when new responses arrive — bursts coalesce into one link.
-              {exportTimeZone
-                ? ` Collection times use your timezone (${exportTimeZone}).`
-                : ''}
-            </p>
-          </div>
+  const tzNote = exportTimeZone
+    ? ` Times in emails use ${exportTimeZone}.`
+    : ''
+
+  const body = !enabled ? (
+    <p className="text-xs text-ink-500 leading-relaxed">
+      Turn on automatic export to email the survey creator CSV download links when new
+      responses arrive.{tzNote}
+    </p>
+  ) : (
+    <>
+      <div>
+        <p className="text-xs font-semibold text-ink-600 mb-2">Delivery schedule</p>
+        <div className="flex flex-wrap gap-1.5">
+          {AUTO_EXPORT_PRESET_OPTIONS.map(({ id, label, hint }) => {
+            const selected = preset === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => applyPatch({ preset: id })}
+                title={hint}
+                className={`text-left text-xs font-semibold px-3 py-2 rounded-lg border transition-all ${
+                  selected
+                    ? 'border-emerald-600 bg-emerald-50/80 text-emerald-900 shadow-sm'
+                    : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300'
+                }`}
+              >
+                <span className="block">{label}</span>
+                <span className="block font-normal text-ink-400 text-[10px] mt-0.5">{hint}</span>
+              </button>
+            )
+          })}
         </div>
-        <label className="inline-flex items-center gap-2 cursor-pointer shrink-0">
-          <span className="text-xs font-semibold text-ink-600">On</span>
-          <input
-            type="checkbox"
-            checked={Boolean(autoExport.enabled)}
-            onChange={e => applyPatch({ enabled: e.target.checked })}
-            className="rounded border-ink-300 text-emerald-600 focus:ring-emerald-500"
-          />
-        </label>
       </div>
 
-      {autoExport.enabled && (
-        <>
-          <div className="flex flex-wrap gap-1.5">
-            {AUTO_EXPORT_PRESET_OPTIONS.map(({ id, label, hint }) => {
-              const selected = preset === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => applyPatch({ preset: id })}
-                  title={hint}
-                  className={`text-left text-xs font-semibold px-3 py-2 rounded-lg border transition-all ${
-                    selected
-                      ? 'border-emerald-600 bg-white text-emerald-900 shadow-sm'
-                      : 'border-ink-200 bg-white text-ink-600 hover:border-ink-300'
-                  }`}
-                >
-                  <span className="block">{label}</span>
-                  <span className="block font-normal text-ink-400 text-[10px] mt-0.5">{hint}</span>
-                </button>
-              )
-            })}
-          </div>
+      <p className="text-xs text-ink-600 leading-relaxed">
+        <span className="font-semibold text-ink-700">Best for: </span>
+        {presetGuide.bestFor}
+      </p>
 
-          <p className="text-xs text-ink-600 leading-relaxed">
-            <span className="font-semibold text-emerald-800">Best for: </span>
-            {presetGuide.bestFor}
-          </p>
-
-          {preset === 'custom' && (
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block">
-                <span className="text-xs font-semibold text-ink-600 mb-1 block">Quiet window (minutes)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1440}
-                  value={autoExport.quietMinutes}
-                  onChange={e => applyPatch({ preset: 'custom', quietMinutes: e.target.value })}
-                  className="input-base py-2 text-sm w-full"
-                />
-              </label>
-              <label className="block">
-                <span className="text-xs font-semibold text-ink-600 mb-1 block">Max wait (minutes)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={1440}
-                  value={autoExport.maxWaitMinutes}
-                  onChange={e => applyPatch({ preset: 'custom', maxWaitMinutes: e.target.value })}
-                  className="input-base py-2 text-sm w-full"
-                />
-              </label>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowAdvanced(v => !v)}
-            className="text-xs font-medium text-ink-500 hover:text-ink-700"
-          >
-            {showAdvanced ? 'Hide' : 'How it works'}
-          </button>
-          {showAdvanced && (
-            <div className="rounded-lg border border-emerald-200/80 bg-white/80 px-3 py-2.5">
-              <p className="text-xs font-semibold text-ink-600 mb-1">How this mode works</p>
-              <ul className="text-xs text-ink-500 space-y-1 list-disc pl-4">
-                {presetGuide.howItWorks.map(line => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="rounded-xl border border-emerald-200 bg-white p-3.5 space-y-3">
-            <p className="text-xs font-semibold text-ink-600">Delivery filters</p>
-            <p className="text-xs text-ink-500 leading-relaxed">
-              Limit which responses appear in each automated CSV. Digests still use your
-              quiet / max-wait preset; only terminal responses start a delivery cycle
-              (complete, terminated, DNC).
-            </p>
-            <ExportStatusAndDateFilters
-              filters={deliveryFilters}
-              setFilters={setDeliveryFilters}
-              datePresets={AUTO_DATE_PRESETS}
+      {preset === 'custom' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="block">
+            <span className="text-xs font-semibold text-ink-600 mb-1 block">Quiet window (minutes)</span>
+            <input
+              type="number"
+              min={0}
+              max={1440}
+              value={autoExport.quietMinutes}
+              onChange={e => applyPatch({ preset: 'custom', quietMinutes: e.target.value })}
+              className="input-base py-2 text-sm w-full"
             />
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-function ExportFiltersBar({
-  filters,
-  setFilters,
-  lastExport,
-  showAutoExport,
-  autoExport,
-  onAutoExportChange,
-  exportTimeZone,
-}) {
-  return (
-    <div className="px-5 py-4 bg-ink-50/80 border-b border-ink-100 space-y-4">
-      <div className="flex items-center gap-2">
-        <Filter size={14} className="text-ink-500 shrink-0" />
-        <div>
-          <p className="text-sm font-bold text-ink-700">Manual export filters</p>
-          <p className="text-xs text-ink-400">Preview, download CSV, and email</p>
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-ink-600 mb-1 block">Max wait (minutes)</span>
+            <input
+              type="number"
+              min={0}
+              max={1440}
+              value={autoExport.maxWaitMinutes}
+              onChange={e => applyPatch({ preset: 'custom', maxWaitMinutes: e.target.value })}
+              className="input-base py-2 text-sm w-full"
+            />
+          </label>
         </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setShowAdvanced(v => !v)}
+        className="text-xs font-medium text-brand-600 hover:text-brand-800"
+      >
+        {showAdvanced ? 'Hide details' : 'How automatic delivery works'}
+      </button>
+      {showAdvanced && (
+        <ul className="text-xs text-ink-500 space-y-1.5 list-disc pl-4 rounded-lg border border-ink-100 bg-ink-50/50 px-3 py-2.5">
+          {presetGuide.howItWorks.map(line => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="border-t border-ink-100 pt-4 space-y-3">
+        <div>
+          <p className="text-xs font-semibold text-ink-700">Which responses to include</p>
+          <p className="text-xs text-ink-500 mt-0.5 leading-relaxed">
+            Filters apply to each automated CSV. Only terminal responses start a delivery
+            cycle (complete, terminated, DNC).
+          </p>
+        </div>
+        <ExportStatusAndDateFilters
+          filters={deliveryFilters}
+          setFilters={setDeliveryFilters}
+          datePresets={AUTO_DATE_PRESETS}
+        />
       </div>
+    </>
+  )
 
-      <ExportStatusAndDateFilters
-        filters={filters}
-        setFilters={setFilters}
-        lastExport={lastExport}
-        showActiveChips
-      />
-
-      {showAutoExport && (
-        <AutomatedExportPanel
-          autoExport={autoExport}
-          onAutoExportChange={onAutoExportChange}
-          exportTimeZone={exportTimeZone}
+  return (
+    <ExportSectionCard
+      icon={Mail}
+      title="Automatic export"
+      description={`Scheduled email delivery to the survey creator.${tzNote}`}
+      action={(
+        <AutoExportToggle
+          enabled={enabled}
+          onChange={v => applyPatch({ enabled: v })}
         />
       )}
-    </div>
+    >
+      {body}
+    </ExportSectionCard>
   )
 }
 
@@ -614,7 +628,7 @@ function FilterChip({ label, onRemove }) {
 }
 
 // ─── Response table ─────────────────────────────────────────────────────────
-function ResponseTable({ responses, items, surveyId, onDeleted, onDeleteResponse }) {
+function ResponseTable({ responses, items, onDeleted, onDeleteResponse }) {
   const [expanded, setExpanded] = useState(null)
   const questions = useMemo(
     () => (items || []).filter(item => item.itemType === 'question'),
@@ -713,12 +727,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
   const surveyId = survey?.id
   const { toast } = useToast()
 
-  const [filters, setFilters] = useState({
-    statuses: [],
-    dateFrom: '',
-    dateTo: '',
-    sinceLastExport: null,
-  })
+  const [filters, setFilters] = useState(() => ({ ...EMPTY_EXPORT_FILTERS }))
   const [tick, setTick] = useState(0)
   const [apiResponses, setApiResponses] = useState([])
   const [apiStats, setApiStats] = useState(null)
@@ -797,13 +806,8 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
     syncExportTimeZone()
   }, [onSetSurveySetting, syncExportTimeZone])
 
-  const filterDescription = () => {
-    const parts = []
-    if (filters.statuses.length) parts.push(filters.statuses.join(', '))
-    const datePart = describeDateFilter(filters)
-    if (datePart) parts.push(datePart)
-    return parts.length ? parts.join(' · ') : 'All responses'
-  }
+  const emailExportEnabled = useApi && planEmailExport
+  const filterSummary = useMemo(() => buildFilterSummary(filters), [filters])
 
   const handleExport = useCallback(async () => {
     if (!filtered.length) return
@@ -825,7 +829,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
         id:                newResponseId(),
         timestamp:         ts,
         rowCount:          filtered.length,
-        filterDescription: filterDescription(),
+        filterDescription: filterSummary,
       })
       if (useApi) {
         try {
@@ -836,7 +840,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
               dateFrom: filters.dateFrom || null,
               dateTo: filters.dateTo || null,
               sinceLastExport: filters.sinceLastExport || null,
-              filterDescription: filterDescription(),
+              filterDescription: filterSummary,
             },
           })
         } catch (err) {
@@ -847,7 +851,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
     } finally {
       setIsExporting(false)
     }
-  }, [filtered, items, survey, surveyId, filters, useApi])
+  }, [filtered, items, survey, surveyId, filters, filterSummary, useApi])
 
   const emailExportAction = useMemo(
     () => describeEmailExportAction(filters),
@@ -858,13 +862,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
     if (!useApi || !surveyId) return
     setIsEmailing(true)
     try {
-      const result = await emailSinceLastExport(surveyId, {
-        statuses: filters.statuses,
-        dateFrom: filters.dateFrom || undefined,
-        dateTo: filters.dateTo || undefined,
-        sinceLastExport: filters.sinceLastExport || undefined,
-        allTime: isAllTimeDateFilter(filters) || undefined,
-      })
+      const result = await emailSinceLastExport(surveyId, manualEmailPayload(filters))
       toast({ message: emailExportResultMessage(result), type: 'success' })
       refresh()
     } catch (err) {
@@ -915,7 +913,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] min-h-0 flex flex-col shadow-2xl overflow-hidden">
 
         {/* Header */}
         <div className="flex items-center gap-3 px-5 py-4 border-b border-ink-100 shrink-0">
@@ -923,12 +921,25 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
             <Download size={16} className="text-white" />
           </div>
           <div className="flex-1">
-            <h2 className="text-base font-bold text-ink-800">Response Export Manager</h2>
-            <p className="text-xs text-ink-400">
-              {totalResponses} total response{totalResponses !== 1 ? 's' : ''} ·{' '}
-              <span className="text-emerald-600">{counts.complete} complete</span> ·{' '}
-              <span className="text-rose-500">{counts.terminated} terminated</span> ·{' '}
-              <span className="text-amber-500">{counts.partial} partial</span>
+            <h2 className="text-base font-bold text-ink-800">Export responses</h2>
+            <p className="text-xs text-ink-500">
+              {totalResponses} response{totalResponses !== 1 ? 's' : ''}
+              {totalResponses > 0 && (
+                <>
+                  {' · '}
+                  <span className="text-emerald-700">{counts.complete} complete</span>
+                  {' · '}
+                  <span className="text-rose-600">{counts.terminated} terminated</span>
+                  {' · '}
+                  <span className="text-amber-700">{counts.partial} partial</span>
+                  {counts.dnc > 0 && (
+                    <>
+                      {' · '}
+                      <span className="text-ink-600">{counts.dnc} DNC</span>
+                    </>
+                  )}
+                </>
+              )}
             </p>
           </div>
           <button onClick={onClose} className="p-2 text-ink-400 hover:text-ink-700 hover:bg-ink-100 rounded-lg transition-all">
@@ -936,103 +947,134 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
-          <ExportFiltersBar
-            filters={filters}
-            setFilters={setFilters}
-            lastExport={lastExport}
-            showAutoExport={useApi && planEmailExport}
-            autoExport={autoExport}
-            onAutoExportChange={handleAutoExportChange}
-            exportTimeZone={exportTimeZone || browserExportTimeZone()}
-          />
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain bg-ink-50/40">
+          <div className="px-5 py-4 space-y-4">
+            <ExportSectionCard
+              icon={Download}
+              title="Manual export"
+              description={emailExportEnabled
+                ? 'Choose status and date range, preview below, then download or email a CSV link.'
+                : 'Choose status and date range, preview below, then download your CSV.'}
+            >
+              <ExportStatusAndDateFilters
+                filters={filters}
+                setFilters={setFilters}
+                lastExport={lastExport}
+                showActiveChips
+              />
+            </ExportSectionCard>
 
-          {/* Response table */}
-          <div className="p-4">
-            <div className="flex items-center justify-between mb-3">
-              <p className="text-xs font-bold text-ink-500 uppercase tracking-wider">
-                {hasActiveFilters(filters)
-                  ? `Filtered: ${filtered.length} of ${allResponses.length}`
-                  : `All responses (${allResponses.length})`
-                }
-              </p>
-              <div className="flex items-center gap-2">
-                <button onClick={refresh} className="p-1.5 text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-lg transition-all" title="Refresh">
-                  <RefreshCw size={13} />
-                </button>
-                {allResponses.length > 0 && (
-                  confirmClear ? (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs text-rose-600">Delete all?</span>
-                      <button onClick={handleClearAll} className="text-xs font-bold text-white bg-rose-600 px-2 py-1 rounded-lg">Yes</button>
-                      <button onClick={() => setConfirmClear(false)} className="text-xs text-ink-500 px-2 py-1 hover:bg-ink-100 rounded-lg">No</button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => setConfirmClear(true)}
-                      className="text-xs text-rose-500 hover:text-rose-700 flex items-center gap-1 px-2 py-1 hover:bg-rose-50 rounded-lg transition-all"
-                    >
-                      <Trash2 size={11} /> Clear all
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-
-            {responsesLoading ? (
-              <div className="text-center py-16 text-ink-400 text-sm">Loading responses…</div>
-            ) : allResponses.length === 0 ? (
-              <div className="text-center py-16 text-ink-300">
-                <Download size={36} className="mx-auto mb-3 text-ink-200" />
-                <p className="text-sm font-semibold text-ink-400">No responses yet</p>
-                <p className="text-xs mt-1">Run the survey in Preview mode to collect responses.</p>
-              </div>
-            ) : (
-              <ResponseTable
-                responses={filtered}
-                items={items}
-                surveyId={surveyId}
-                onDeleted={refresh}
-                onDeleteResponse={handleDeleteResponse}
+            {emailExportEnabled && (
+              <AutomatedExportPanel
+                autoExport={autoExport}
+                onAutoExportChange={handleAutoExportChange}
+                exportTimeZone={exportTimeZone || browserExportTimeZone()}
               />
             )}
-          </div>
 
-          {/* Export history */}
-          <div className="border-t border-ink-100 px-4 pb-4 pt-3 shrink-0">
-            <button
-              onClick={() => setShowHistory(h => !h)}
-              className="flex items-center gap-2 text-xs font-semibold text-ink-500 hover:text-ink-700 transition-colors mb-2"
-            >
-              <Clock size={12} />
-              Export history ({exportHistory.length})
-              {showHistory ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            </button>
-            {showHistory && <ExportHistory history={exportHistory} />}
+            <section className="rounded-2xl border border-ink-200 bg-white shadow-sm overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-ink-100">
+                <div className="flex items-center gap-2">
+                  <BarChart3 size={16} className="text-ink-400 shrink-0" />
+                  <div>
+                    <h3 className="text-sm font-bold text-ink-800">Preview</h3>
+                    <p className="text-xs text-ink-500">
+                      {hasActiveFilters(filters)
+                        ? `${filtered.length} of ${allResponses.length} responses match manual filters`
+                        : `${allResponses.length} response${allResponses.length !== 1 ? 's' : ''} in this survey`
+                      }
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button onClick={refresh} className="p-1.5 text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-lg transition-all" title="Refresh">
+                    <RefreshCw size={13} />
+                  </button>
+                  {allResponses.length > 0 && (
+                    confirmClear ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-rose-600">Delete all?</span>
+                        <button onClick={handleClearAll} className="text-xs font-bold text-white bg-rose-600 px-2 py-1 rounded-lg">Yes</button>
+                        <button onClick={() => setConfirmClear(false)} className="text-xs text-ink-500 px-2 py-1 hover:bg-ink-100 rounded-lg">No</button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmClear(true)}
+                        className="text-xs text-rose-500 hover:text-rose-700 flex items-center gap-1 px-2 py-1 hover:bg-rose-50 rounded-lg transition-all"
+                      >
+                        <Trash2 size={11} /> Clear all
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+
+              <div className="p-4 max-h-[min(22rem,40vh)] overflow-y-auto">
+                {responsesLoading ? (
+                  <div className="text-center py-12 text-ink-400 text-sm">Loading responses…</div>
+                ) : allResponses.length === 0 ? (
+                  <div className="text-center py-12 text-ink-300">
+                    <Download size={32} className="mx-auto mb-2 text-ink-200" />
+                    <p className="text-sm font-semibold text-ink-400">No responses yet</p>
+                    <p className="text-xs mt-1 text-ink-400">Collect responses in preview or from a live link.</p>
+                  </div>
+                ) : (
+                  <ResponseTable
+                    responses={filtered}
+                    items={items}
+                    onDeleted={refresh}
+                    onDeleteResponse={handleDeleteResponse}
+                  />
+                )}
+              </div>
+            </section>
+
+            <div className="rounded-xl border border-ink-200/80 bg-white px-4 py-3">
+              <button
+                type="button"
+                onClick={() => setShowHistory(h => !h)}
+                className="flex w-full items-center gap-2 text-xs font-semibold text-ink-600 hover:text-ink-800 transition-colors"
+              >
+                <Clock size={12} />
+                <span className="flex-1 text-left">Export history ({exportHistory.length})</span>
+                {showHistory ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+              </button>
+              {showHistory && (
+                <div className="mt-3 pt-3 border-t border-ink-100">
+                  <ExportHistory history={exportHistory} />
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        {/* Export footer */}
-        <div className="px-5 py-4 border-t border-ink-100 bg-white shrink-0">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="flex-1 min-w-0">
+        <footer className="relative z-10 shrink-0 border-t border-ink-200 bg-white px-5 py-4 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
+          {emailExportEnabled ? (
+            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 mb-2">
+              Manual export actions
+            </p>
+          ) : null}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 sm:max-w-[55%]">
               <p className={`text-sm font-semibold ${
-                filtered.length > 0 ? 'text-emerald-700' : 'text-ink-400'
+                filtered.length > 0 ? 'text-ink-800' : 'text-ink-400'
               }`}>
-                {filtered.length} response{filtered.length !== 1 ? 's' : ''} will export
+                {filtered.length > 0
+                  ? `${filtered.length} row${filtered.length !== 1 ? 's' : ''} ready`
+                  : 'No rows match your filters'}
               </p>
-              <p className="text-xs text-ink-400 truncate mt-0.5">
-                {filterDescription()}
+              <p className="text-xs text-ink-500 mt-0.5 line-clamp-2 sm:truncate" title={filterSummary}>
+                {filterSummary}
               </p>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-              {useApi && planEmailExport && (
+            <div className="flex w-full flex-col items-end gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+              {emailExportEnabled && (
                 <button
                   type="button"
                   onClick={handleEmailExport}
                   disabled={isEmailing || isExporting}
                   title={emailExportAction.hint}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 border border-emerald-600 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-semibold px-4 py-2.5 rounded-xl transition-all"
+                  className="flex w-full max-w-xs items-center justify-center gap-2 border border-ink-200 text-ink-700 hover:bg-ink-50 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-semibold px-4 py-2.5 rounded-xl transition-all sm:w-auto"
                 >
                   {isEmailing
                     ? <><Loader2 size={15} className="animate-spin" /> Emailing…</>
@@ -1044,7 +1086,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
                 type="button"
                 onClick={handleExport}
                 disabled={!filtered.length || isExporting || isEmailing}
-                className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all"
+                className="flex w-full max-w-xs items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all sm:w-auto"
               >
                 {isExporting
                   ? <><Loader2 size={15} className="animate-spin" /> Generating…</>
@@ -1053,7 +1095,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
               </button>
             </div>
           </div>
-        </div>
+        </footer>
       </div>
     </div>
   )

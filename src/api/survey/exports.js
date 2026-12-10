@@ -18,7 +18,7 @@ export async function recordExportApi(surveyId, { rowCount, filters } = {}) {
   })
 }
 
-/** Email export digest (or empty note) to the caller; filters match Export Manager. */
+/** Email export digest to the caller when matching responses exist; filters match Export Manager. */
 export async function emailSinceLastExport(surveyId, filters = {}) {
   const body = {}
   if (Array.isArray(filters.statuses) && filters.statuses.length) {
@@ -36,7 +36,7 @@ export async function emailSinceLastExport(surveyId, filters = {}) {
 
 /** Toast copy for email-export API results (Dashboard + ExportManager). */
 export function emailExportResultMessage(result) {
-  if (result?.empty) return 'No new responses — note emailed to you.'
+  if (result?.empty) return 'No responses match your export filters.'
   const n = result?.newCount ?? 0
   return `Emailed download link for ${n} new response${n === 1 ? '' : 's'}.`
 }

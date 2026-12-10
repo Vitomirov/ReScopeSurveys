@@ -15,10 +15,7 @@ import {
   lastExportAtForSurvey,
   recordSurveyExport,
 } from '../notifications/responseNotifications.js'
-import {
-  exportDigestEmail,
-  exportEmptyNoteEmail,
-} from '../email/exportEmails.js'
+import { exportDigestEmail } from '../email/exportEmails.js'
 import { cancelAutoExportDispatch } from './autoExportDispatch.js'
 
 function toDate(value, fallback = new Date()) {
@@ -175,21 +172,14 @@ export async function runManualEmailExport(app, {
     statuses,
   })
 
-  const surveyTitle = surveyTitleOf(survey)
-  const callerName = caller.name || caller.email || 'there'
+  if (newCount === 0) {
+    return { ok: true, newCount: 0, emailed: false, empty: true }
+  }
 
   if (!caller.email) {
     const err = new Error('Caller has no email address')
     err.statusCode = 400
     throw err
-  }
-
-  if (newCount === 0) {
-    await app.mailer.send({
-      to: caller.email,
-      ...exportEmptyNoteEmail({ surveyTitle, callerName }),
-    })
-    return { ok: true, newCount: 0, emailed: true, empty: true }
   }
 
   const collectionFrom = windowFrom ?? windowTo

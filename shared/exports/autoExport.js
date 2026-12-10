@@ -53,6 +53,22 @@ export function readAutoExportFromSurveySettings(settings) {
   return normalizeAutoExport(survey.autoExport)
 }
 
+/** Persisted survey.settings.autoExport shape (drops derived quietMs fields). */
+export function toStoredAutoExport(merged) {
+  const stored = {
+    enabled: merged.enabled,
+    preset: merged.preset,
+    statuses: merged.statuses,
+    dateFrom: merged.dateFrom,
+    dateTo: merged.dateTo,
+  }
+  if (merged.preset === 'custom') {
+    stored.quietMinutes = merged.quietMinutes
+    stored.maxWaitMinutes = merged.maxWaitMinutes
+  }
+  return stored
+}
+
 function toMs(value) {
   if (value instanceof Date) return value.getTime()
   const ms = new Date(value).getTime()
