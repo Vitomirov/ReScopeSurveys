@@ -83,7 +83,7 @@ export const MARKETING_COMPARE = {
     items: [
       'Hours lost waiting on scripters to build messy client screeners',
       'Per-seat pricing that penalizes adding Project Managers',
-      'Exclusion and DNC lists scrubbed manually in Excel',
+      'Exclusion and Do-Not-Contact lists scrubbed manually in Excel',
       'Multi-click export menus and cluttered settings you never use',
     ],
   },
@@ -92,7 +92,7 @@ export const MARKETING_COMPARE = {
     items: [
       'Direct Excel/CSV and Claude MCP import turns screeners into surveys in seconds',
       'Flat team pricing—no per-seat tax for your Project Managers',
-      'Per-survey exclusion lists filter out DNC respondents automatically',
+      'Per-survey exclusion lists filter out Do-Not-Contact respondents automatically',
       '1-click incremental CSV exports ("Since last export") out of the box',
     ],
   },
