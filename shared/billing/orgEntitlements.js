@@ -12,7 +12,7 @@ export function readOrgEntitlements(settings) {
       ? settings.entitlements
       : {}
   return {
-    panelIncluded: boolFromSettings(ent.panelIncluded, true),
+    panelIncluded: boolFromSettings(ent.panelIncluded, false),
     customAutoExportIncluded: boolFromSettings(ent.customAutoExportIncluded, false),
   }
 }

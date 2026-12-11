@@ -60,24 +60,34 @@ export async function resolveProductGrant(prisma, organizationId, grant = 'build
   return { ok: true, ...flags }
 }
 
-/** Explicit stored grant only — role does not imply panel. */
+/** Explicit per-user panel flag on the user row. */
 export function hasPanelGrant(user) {
   if (!user || isPlatformOwnerRole(user.role)) return false
   return Boolean(user.canUsePanel)
 }
 
 /**
+ * User may open panel when the org is licensed (Agency + platform Panel included).
+ * Per-user canUsePanel is synced when entitlements change; this also covers org license
+ * so panel works without a separate per-user toggle on the vendor console.
+ */
+export function isPanelActiveForUser(user, panelOrgOk) {
+  if (!panelOrgOk || !user || isPlatformOwnerRole(user.role)) return false
+  return hasPanelGrant(user) || panelOrgOk
+}
+
+/**
  * Session fields. Platform owners never receive the customer panel.
- * `panelAvailable` = org plan allows panel; `panelEnabled` = this user can open it.
+ * `panelAvailable` = org licensed; `panelEnabled` = user may open panel.
  */
 export async function loadProductSession(prisma, user) {
   const canUseBuilder = user.canUseBuilder !== false
   const panel = await assertPanelAllowed(prisma, user.organizationId)
-  const granted = hasPanelGrant(user)
+  const panelOn = isPanelActiveForUser(user, panel.ok)
   return {
     canUseBuilder,
-    canUsePanel: granted,
-    panelEnabled: granted && panel.ok,
+    canUsePanel: panelOn,
+    panelEnabled: panelOn,
     panelAvailable: panel.ok,
   }
 }

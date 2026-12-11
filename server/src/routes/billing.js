@@ -678,6 +678,21 @@ export async function registerVendorRoutes(app) {
       app.cache.invalidateOrg(org.id)
     }
 
+    if (entitlementPatch.panelIncluded !== undefined) {
+      const includePanel = Boolean(entitlementPatch.panelIncluded)
+      const updatedUsers = await app.prisma.user.updateMany({
+        where: { organizationId: org.id },
+        data: { canUsePanel: includePanel },
+      })
+      if (updatedUsers.count > 0) {
+        const members = await app.prisma.user.findMany({
+          where: { organizationId: org.id },
+          select: { id: true },
+        })
+        members.forEach((member) => app.cache.invalidateUser(member.id))
+      }
+    }
+
     return {
       subscription: serializeSubscription(updated),
       surveyDomain: organizationSurveyDomain,

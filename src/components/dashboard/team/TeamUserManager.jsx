@@ -5,7 +5,7 @@ import { updateUserApi, deleteUserApi } from '@/api/platform/platform'
 import { createInvite, fetchInvites, resendInvite, revokeInvite } from '@/api/platform/invites'
 import { addUser, updateUser, deleteUser } from '@/utils/data/authStore'
 import { roleLabel } from '@/utils/platform/permissions'
-import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
+import { grantIncludesPanel } from '@/utils/panelLink'
 import { AUTH_TEAM, AUTH_PROFILE } from '@/constants/auth/authCopy'
 import { validatePassword } from '@shared/auth/passwordPolicy.js'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
@@ -33,7 +33,7 @@ const EMPTY_FORM = { email: '', username: '', password: '', name: '', role: 'edi
 function PanelAccessField({ value, onChange, panelAvailable }) {
   return (
     <div>
-      <label className="text-xs text-ink-500 mb-1 block">Access</label>
+      <label className="text-xs text-ink-500 mb-1 block">Accesssss</label>
       <div className="flex flex-col gap-1.5 pt-1">
         <span className="text-sm text-ink-700">{AUTH_TEAM.accessBuilder}</span>
         <EntitlementCheckbox
@@ -301,11 +301,7 @@ export function TeamUserManager({ users, setUsers, session, seatUsage, hideHeade
                   }`}>
                     {roleLabel(u.role)}
                   </span>
-                  {useApi && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded text-ink-500 bg-ink-100">
-                      {productGrantLabel(u.productGrant)}
-                    </span>
-                  )}
+
                 </div>
                 <p className="text-xs text-ink-400 truncate">
                   {u.email}{u.username ? ` · @${u.username}` : ''}

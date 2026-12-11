@@ -10,6 +10,4 @@ export function grantIncludesPanel(grant) {
   return grant === 'both' || grant === 'panel'
 }
 
-export function productGrantLabel(grant) {
-  return grantIncludesPanel(grant) ? 'Builder and panel' : 'Builder'
-}
+

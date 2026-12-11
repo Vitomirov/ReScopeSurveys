@@ -9,13 +9,13 @@ import {
 import { sanitizeAutoExportForEntitlements } from '../../../shared/exports/autoExport.js'
 
 describe('readOrgEntitlements', () => {
-  it('defaults panel on and custom export off', () => {
+  it('defaults panel and custom export off', () => {
     assert.deepEqual(readOrgEntitlements(null), {
-      panelIncluded: true,
+      panelIncluded: false,
       customAutoExportIncluded: false,
     })
     assert.deepEqual(readOrgEntitlements({}), {
-      panelIncluded: true,
+      panelIncluded: false,
       customAutoExportIncluded: false,
     })
   })
@@ -36,14 +36,18 @@ describe('patchOrgEntitlements', () => {
     const next = patchOrgEntitlements({ signupRequest: { x: 1 } }, { customAutoExportIncluded: true })
     assert.equal(next.signupRequest.x, 1)
     assert.equal(next.entitlements.customAutoExportIncluded, true)
-    assert.equal(next.entitlements.panelIncluded, true)
+    assert.equal(next.entitlements.panelIncluded, false)
   })
 })
 
 describe('panelAvailableForOrg', () => {
   it('requires enterprise plan and panelIncluded', () => {
     assert.equal(panelAvailableForOrg('starter', {}), false)
-    assert.equal(panelAvailableForOrg('enterprise', {}), true)
+    assert.equal(panelAvailableForOrg('enterprise', {}), false)
+    assert.equal(
+      panelAvailableForOrg('enterprise', { entitlements: { panelIncluded: true } }),
+      true,
+    )
     assert.equal(
       panelAvailableForOrg('enterprise', { entitlements: { panelIncluded: false } }),
       false,
