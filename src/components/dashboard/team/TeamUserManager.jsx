@@ -9,6 +9,7 @@ import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
 import { AUTH_TEAM, AUTH_PROFILE } from '@/constants/auth/authCopy'
 import { validatePassword } from '@shared/auth/passwordPolicy.js'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { EntitlementCheckbox } from '@/components/dashboard/shared/EntitlementCheckbox.jsx'
 
 /** Guarantees each required character class, then fills to 14. */
 function generatePassword() {
@@ -35,18 +36,12 @@ function PanelAccessField({ value, onChange, panelAvailable }) {
       <label className="text-xs text-ink-500 mb-1 block">Access</label>
       <div className="flex flex-col gap-1.5 pt-1">
         <span className="text-sm text-ink-700">{AUTH_TEAM.accessBuilder}</span>
-        <label className={`inline-flex items-center gap-2 text-sm ${
-          panelAvailable ? 'text-ink-600' : 'text-ink-400'
-        }`}>
-          <input
-            type="checkbox"
-            className="rounded border-ink-300"
-            checked={grantIncludesPanel(value)}
-            disabled={!panelAvailable}
-            onChange={(e) => onChange(e.target.checked ? 'both' : 'builder')}
-          />
-          {AUTH_TEAM.accessPanelAddOn}
-        </label>
+        <EntitlementCheckbox
+          label={AUTH_TEAM.accessPanelAddOn}
+          checked={grantIncludesPanel(value)}
+          disabled={!panelAvailable}
+          onChange={(checked) => onChange(checked ? 'both' : 'builder')}
+        />
         {!panelAvailable && (
           <p className="text-[11px] text-ink-400">{AUTH_TEAM.accessPanelHint}</p>
         )}

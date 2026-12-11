@@ -12,6 +12,7 @@ import { runManualEmailExport } from '../lib/exports/runEmailExport.js'
 import { cancelAutoExportDispatch } from '../lib/exports/autoExportDispatch.js'
 import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
+import { loadOrgEntitlementContext } from '../lib/billing/orgEntitlements.js'
 import { csvFilename } from '../../../shared/csv/csvFilename.js'
 
 function serializeExport(row) {
@@ -25,8 +26,15 @@ function serializeExport(row) {
 
 export async function registerExportRoutes(app) {
   app.get('/api/surveys/exports/capabilities', async (request) => {
-    const gate = await assertEmailExportAllowed(app.prisma, request.organizationId)
-    return { emailExport: gate.ok }
+    const orgId = request.organizationId
+    const [gate, ctx] = await Promise.all([
+      assertEmailExportAllowed(app.prisma, orgId),
+      loadOrgEntitlementContext(app.prisma, orgId, { provision: false }),
+    ])
+    return {
+      emailExport: gate.ok,
+      customAutoExport: Boolean(gate.ok && ctx.ok && ctx.customAutoExportAllowed),
+    }
   })
 
   app.get('/api/surveys/:id/exports/last', async (request, reply) => {

@@ -5,7 +5,7 @@
 import { planDisplayName } from '../../../../shared/billing/planCatalog.js'
 import { isEnterprisePlan } from '../../../../shared/urls/surveyUrl.js'
 import { isPlatformOwnerRole } from './roles.js'
-import { assertOrgActive } from '../billing/planEnforcement.js'
+import { loadOrgEntitlementContext } from '../billing/orgEntitlements.js'
 
 /** Builder is always included; panel is an Enterprise add-on. Legacy `panel` → both. */
 export const PRODUCT_GRANTS = ['builder', 'both']
@@ -23,18 +23,25 @@ export function grantFromFlags(canUseBuilder, canUsePanel) {
   return null
 }
 
-/** Live Enterprise check. Does not create a missing subscription row. */
+/** Live Enterprise check + org panelIncluded flag. Does not create a missing subscription row. */
 export async function assertPanelAllowed(prisma, organizationId) {
-  const active = await assertOrgActive(prisma, organizationId, { provision: false })
-  if (!active.ok) return active
-  if (!isEnterprisePlan(active.subscription.planId)) {
+  const ctx = await loadOrgEntitlementContext(prisma, organizationId, { provision: false })
+  if (!ctx.ok) return ctx
+  if (!isEnterprisePlan(ctx.subscription.planId)) {
     return {
       ok: false,
       error: `Panel is included with the ${planDisplayName('enterprise')} plan.`,
       code: 'PANEL_NOT_INCLUDED',
     }
   }
-  return { ok: true, subscription: active.subscription }
+  if (!ctx.entitlements.panelIncluded) {
+    return {
+      ok: false,
+      error: 'Panel is not enabled for this organization. Contact support@rescopesurveys.com.',
+      code: 'PANEL_NOT_INCLUDED',
+    }
+  }
+  return { ok: true, subscription: ctx.subscription }
 }
 
 /**

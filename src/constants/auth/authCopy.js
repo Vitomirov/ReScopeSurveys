@@ -119,7 +119,7 @@ export const AUTH_TEAM = {
   passwordSelfService: 'Members change their own password from My account, or use “Forgot password?” on the sign-in page.',
   accessBuilder:       'Builder',
   accessPanelAddOn:    'Include panel',
-  accessPanelHint:     `Panel requires the ${AGENCY_PLAN} plan on this organization.`,
+  accessPanelHint:     `Panel requires the ${AGENCY_PLAN} plan and platform-enabled panel access.`,
 }
 
 export const AUTH_PROFILE = {
@@ -237,7 +237,9 @@ export const AUTH_BILLING = {
   orgRenews:           'Renews / trial ends',
   orgTeam:             'Team',
   orgTeamEmpty:        'No users in this organization.',
-  orgTeamPanelHint:    `Panel requires ${AGENCY_PLAN}. Upgrade the subscription first.`,
+  orgTeamPanelHint:    `Panel requires ${AGENCY_PLAN} and “Panel included” under Agency entitlements.`,
+  orgEntitlementPanelIncluded: 'Panel included',
+  orgEntitlementCustomAutoExport: 'Custom automated export included',
   orgRole:             'Role',
   orgAccess:           'Access',
   orgAccessBuilder:    'Builder',

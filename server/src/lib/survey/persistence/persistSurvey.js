@@ -7,15 +7,28 @@ import { assignPublicPath } from '../public/surveyPublicPath.js'
 import { enforceSurveyBranding, loadOrgPlanContext } from '../../branding/brandEnforcement.js'
 import { assertCanCreateSurvey } from '../../billing/planEnforcement.js'
 import { sanitizeSurveyHtml, sanitizeSurveyItems } from './sanitizeHtml.js'
+import { sanitizeAutoExportForEntitlements } from '../../../../../shared/exports/autoExport.js'
 import { mergeValidatedSurveySettings } from './sanitizeSurveySettings.js'
+import { loadOrgEntitlementContext } from '../../billing/orgEntitlements.js'
 import { appendAudit } from '../../audit.js'
 import { loadPlatformLists } from './platformLists.js'
 
 export async function prepareSurveyData(prisma, organizationId, survey, surveyId) {
-  const { clients, topics, surveyTypes } = await loadPlatformLists(prisma, organizationId)
-  const { planId } = await loadOrgPlanContext(prisma, organizationId)
+  const [{ clients, topics, surveyTypes }, { planId }, entCtx] = await Promise.all([
+    loadPlatformLists(prisma, organizationId),
+    loadOrgPlanContext(prisma, organizationId),
+    loadOrgEntitlementContext(prisma, organizationId, { provision: false }),
+  ])
   const htmlSafe = sanitizeSurveyHtml(survey)
-  const settingsResult = mergeValidatedSurveySettings(htmlSafe.settings)
+  let settings = htmlSafe.settings
+  if (settings && typeof settings === 'object' && settings.autoExport) {
+    const allowCustom = entCtx.ok && entCtx.customAutoExportAllowed
+    settings = {
+      ...settings,
+      autoExport: sanitizeAutoExportForEntitlements(settings.autoExport, { allowCustom }),
+    }
+  }
+  const settingsResult = mergeValidatedSurveySettings(settings)
   if (!settingsResult.ok) {
     return {
       error: true,

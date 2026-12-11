@@ -34,6 +34,8 @@ import { AppContentShell } from '@/components/shared/layout/AppContentShell.jsx'
 import { AppWorkspaceColumns } from '@/components/shared/layout/AppWorkspaceColumns.jsx'
 import { roleLabel } from '@/utils/platform/permissions'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { EntitlementCheckbox } from '@/components/dashboard/shared/EntitlementCheckbox.jsx'
+import { readOrgEntitlements } from '@shared/billing/orgEntitlements.js'
 
 const AccountSettingsModal = lazy(() => import('@/components/dashboard/account/AccountSettingsModal.jsx'))
 
@@ -49,6 +51,9 @@ function applyDetailToForm(detail, setters) {
   setters.setPlanId(detail.subscription?.planId ?? 'free_trial')
   setters.setStatus(detail.subscription?.status ?? 'trialing')
   setters.setSurveyDomain(detail.organization.surveyDomain || '')
+  const ent = detail.entitlements ?? readOrgEntitlements(null)
+  setters.setPanelIncluded?.(ent.panelIncluded)
+  setters.setCustomAutoExportIncluded?.(ent.customAutoExportIncluded)
 }
 
 function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack, onDeleted }) {
@@ -58,6 +63,12 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const [planId, setPlanId] = useState(cachedDetail?.subscription?.planId ?? 'starter')
   const [status, setStatus] = useState(cachedDetail?.subscription?.status ?? 'active')
   const [surveyDomain, setSurveyDomain] = useState(cachedDetail?.organization?.surveyDomain ?? '')
+  const [panelIncluded, setPanelIncluded] = useState(
+    () => readOrgEntitlements(null).panelIncluded,
+  )
+  const [customAutoExportIncluded, setCustomAutoExportIncluded] = useState(
+    () => readOrgEntitlements(null).customAutoExportIncluded,
+  )
   const [saving, setSaving] = useState(false)
   const [approving, setApproving] = useState(false)
   const [invoiceAmount, setInvoiceAmount] = useState('')
@@ -71,7 +82,9 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
     setLoading(true)
     try {
       const orgData = await fetchVendorOrganization(orgId)
-      applyDetailToForm(orgData, { setDetail, setPlanId, setStatus, setSurveyDomain })
+      applyDetailToForm(orgData, {
+        setDetail, setPlanId, setStatus, setSurveyDomain, setPanelIncluded, setCustomAutoExportIncluded,
+      })
       onCacheDetail(orgId, orgData)
     } catch (err) {
       toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
@@ -82,7 +95,9 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
 
   useEffect(() => {
     if (cachedDetail) {
-      applyDetailToForm(cachedDetail, { setDetail, setPlanId, setStatus, setSurveyDomain })
+      applyDetailToForm(cachedDetail, {
+        setDetail, setPlanId, setStatus, setSurveyDomain, setPanelIncluded, setCustomAutoExportIncluded,
+      })
       setLoading(false)
       return
     }
@@ -92,16 +107,22 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const saveSubscription = async () => {
     setSaving(true)
     try {
-      const data = await updateVendorSubscription(orgId, {
+      const payload = {
         planId,
         status,
         surveyDomain: planId === 'enterprise' ? surveyDomain : '',
-      })
+      }
+      if (planId === 'enterprise') {
+        payload.panelIncluded = panelIncluded
+        payload.customAutoExportIncluded = customAutoExportIncluded
+      }
+      const data = await updateVendorSubscription(orgId, payload)
       setDetail(prev => {
         const next = {
           ...prev,
           subscription: data.subscription,
-          panelAvailable: isEnterprisePlan(data.subscription?.planId),
+          entitlements: data.entitlements ?? prev.entitlements,
+          panelAvailable: Boolean(data.panelAvailable),
           organization: {
             ...prev.organization,
             surveyDomain: data.surveyDomain || '',
@@ -474,20 +495,14 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
                       ) : (
                         <div className="flex flex-col gap-1.5 min-w-[9rem]">
                           <span className="text-ink-700 text-sm">{AUTH_BILLING.orgAccessBuilder}</span>
-                          <label className={`inline-flex items-center gap-2 text-sm ${
-                            panelAvailable ? 'text-ink-600' : 'text-ink-400'
-                          }`}>
-                            <input
-                              type="checkbox"
-                              className="rounded border-ink-300"
-                              checked={grantIncludesPanel(member.productGrant)}
-                              disabled={grantSavingId === member.id || !panelAvailable}
-                              onChange={(e) => {
-                                saveUserAccess(member.id, e.target.checked ? 'both' : 'builder')
-                              }}
-                            />
-                            {AUTH_BILLING.orgAccessPanelAddOn}
-                          </label>
+                          <EntitlementCheckbox
+                            label={AUTH_BILLING.orgAccessPanelAddOn}
+                            checked={grantIncludesPanel(member.productGrant)}
+                            disabled={grantSavingId === member.id || !panelAvailable}
+                            onChange={(checked) => {
+                              saveUserAccess(member.id, checked ? 'both' : 'builder')
+                            }}
+                          />
                         </div>
                       )}
                     </td>
@@ -542,6 +557,23 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
                 Used in public survey URLs, e.g. https://{normalizeSurveyDomain(surveyDomain) || 'client.com'}/project-name-date
               </span>
             </label>
+          )}
+          {planId === 'enterprise' && (
+            <div className="border-t border-ink-100 pt-3 space-y-2.5">
+              <p className="text-xs font-semibold text-ink-700">Agency entitlements</p>
+              <EntitlementCheckbox
+                label={AUTH_BILLING.orgEntitlementPanelIncluded}
+                checked={panelIncluded}
+                disabled={saving}
+                onChange={setPanelIncluded}
+              />
+              <EntitlementCheckbox
+                label={AUTH_BILLING.orgEntitlementCustomAutoExport}
+                checked={customAutoExportIncluded}
+                disabled={saving}
+                onChange={setCustomAutoExportIncluded}
+              />
+            </div>
           )}
           <p className="text-xs text-ink-400">
             Current: {planDisplayName(subscription.planId)}

@@ -20,7 +20,10 @@ import {
 } from '@/api/survey/exports'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
-import { normalizeAutoExport, toStoredAutoExport } from '@shared/exports/autoExport.js'
+import {
+  normalizeAutoExport, sanitizeAutoExportForEntitlements, toStoredAutoExport,
+} from '@shared/exports/autoExport.js'
+import { EXPORT_COPY } from '@/constants/export/exportCopy.js'
 import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
@@ -466,6 +469,7 @@ function AutomatedExportPanel({
   autoExport,
   onAutoExportChange,
   exportTimeZone,
+  customAutoExport = false,
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const preset = autoExport.preset || 'smart'
@@ -474,6 +478,10 @@ function AutomatedExportPanel({
     maxWaitMinutes: autoExport.maxWaitMinutes,
   })
   const enabled = Boolean(autoExport.enabled)
+  const presetOptions = useMemo(
+    () => AUTO_EXPORT_PRESET_OPTIONS.filter(opt => opt.id !== 'custom' || customAutoExport),
+    [customAutoExport],
+  )
 
   const applyPatch = (patch) => {
     onAutoExportChange(toStoredAutoExport(normalizeAutoExport({ ...autoExport, ...patch })))
@@ -508,7 +516,7 @@ function AutomatedExportPanel({
       <div>
         <p className="text-xs font-semibold text-ink-600 mb-2">Delivery schedule</p>
         <div className="flex flex-wrap gap-1.5">
-          {AUTO_EXPORT_PRESET_OPTIONS.map(({ id, label, hint }) => {
+          {presetOptions.map(({ id, label, hint }) => {
             const selected = preset === id
             return (
               <button
@@ -528,6 +536,11 @@ function AutomatedExportPanel({
             )
           })}
         </div>
+        {!customAutoExport && (
+          <p className="text-[11px] text-ink-500 mt-2 leading-relaxed">
+            {EXPORT_COPY.customAutoExportUpsell}
+          </p>
+        )}
       </div>
 
       <p className="text-xs text-ink-600 leading-relaxed">
@@ -535,7 +548,7 @@ function AutomatedExportPanel({
         {presetGuide.bestFor}
       </p>
 
-      {preset === 'custom' && (
+      {preset === 'custom' && customAutoExport && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="block">
             <span className="text-xs font-semibold text-ink-600 mb-1 block">Quiet window (minutes)</span>
@@ -739,6 +752,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
   const [confirmClear, setConfirmClear] = useState(false)
   const [defaultedSinceExport, setDefaultedSinceExport] = useState(false)
   const [planEmailExport, setPlanEmailExport] = useState(false)
+  const [planCustomAutoExport, setPlanCustomAutoExport] = useState(false)
 
   const autoExport = useMemo(
     () => normalizeAutoExport(survey?.settings?.autoExport),
@@ -773,8 +787,14 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
   useEffect(() => {
     if (!useApi) return
     fetchExportCapabilities()
-      .then(data => setPlanEmailExport(Boolean(data?.emailExport)))
-      .catch(() => setPlanEmailExport(false))
+      .then((data) => {
+        setPlanEmailExport(Boolean(data?.emailExport))
+        setPlanCustomAutoExport(Boolean(data?.customAutoExport))
+      })
+      .catch(() => {
+        setPlanEmailExport(false)
+        setPlanCustomAutoExport(false)
+      })
   }, [])
 
   const localResponses = useMemo(() => loadResponses(surveyId), [surveyId, tick])
@@ -805,6 +825,13 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
     onSetSurveySetting?.('autoExport', next)
     syncExportTimeZone()
   }, [onSetSurveySetting, syncExportTimeZone])
+
+  useEffect(() => {
+    if (!useApi || !planEmailExport || planCustomAutoExport) return
+    if ((autoExport.preset || 'smart') !== 'custom') return
+    const stored = sanitizeAutoExportForEntitlements(autoExport, { allowCustom: false })
+    handleAutoExportChange(stored)
+  }, [useApi, planEmailExport, planCustomAutoExport, autoExport, handleAutoExportChange])
 
   const emailExportEnabled = useApi && planEmailExport
   const filterSummary = useMemo(() => buildFilterSummary(filters), [filters])
@@ -969,6 +996,7 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
                 autoExport={autoExport}
                 onAutoExportChange={handleAutoExportChange}
                 exportTimeZone={exportTimeZone || browserExportTimeZone()}
+                customAutoExport={planCustomAutoExport}
               />
             )}
 

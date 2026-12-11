@@ -53,6 +53,16 @@ export function readAutoExportFromSurveySettings(settings) {
   return normalizeAutoExport(survey.autoExport)
 }
 
+/** Strip Custom preset when org entitlement is off (client + server). Returns stored shape or null. */
+export function sanitizeAutoExportForEntitlements(raw, { allowCustom } = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const normalized = normalizeAutoExport(raw)
+  if (normalized.preset !== 'custom' || allowCustom) {
+    return toStoredAutoExport(normalized)
+  }
+  return toStoredAutoExport(normalizeAutoExport({ ...raw, preset: 'smart' }))
+}
+
 /** Persisted survey.settings.autoExport shape (drops derived quietMs fields). */
 export function toStoredAutoExport(merged) {
   const stored = {

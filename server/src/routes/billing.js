@@ -22,6 +22,11 @@ import { grantFromFlags, resolveProductGrant } from '../lib/auth/productAccess.j
 import { planDisplayName } from '../../../shared/billing/planCatalog.js'
 import { isEnterprisePlan } from '../../../shared/urls/surveyUrl.js'
 import {
+  panelAvailableForOrg,
+  patchOrgEntitlements,
+  readOrgEntitlements,
+} from '../../../shared/billing/orgEntitlements.js'
+import {
   readSurveyDomain,
   readEffectiveSurveyDomain,
   patchOrgSettings,
@@ -479,7 +484,10 @@ export async function registerVendorRoutes(app) {
         trialExpired: isTrialExpired(subscription),
       },
       users: org.users.map(serializeVendorUser),
-      panelAvailable: Boolean(subscription && isEnterprisePlan(subscription.planId)),
+      entitlements: readOrgEntitlements(settings),
+      panelAvailable: Boolean(
+        subscription && panelAvailableForOrg(subscription.planId, settings),
+      ),
       subscription: subscription ? serializeSubscription(subscription) : null,
       invoices:     org.invoices.map(serializeInvoice),
     }
@@ -574,7 +582,16 @@ export async function registerVendorRoutes(app) {
   })
 
   app.patch('/api/vendor/organizations/:orgId/subscription', { preHandler: requirePlatformOwner }, async (request, reply) => {
-    const { planId, status, seats, priceCents, currentPeriodEnd, surveyDomain } = request.body ?? {}
+    const {
+      planId,
+      status,
+      seats,
+      priceCents,
+      currentPeriodEnd,
+      surveyDomain,
+      panelIncluded,
+      customAutoExportIncluded,
+    } = request.body ?? {}
     const org = await app.prisma.organization.findUnique({
       where: { id: request.params.orgId },
     })
@@ -629,6 +646,30 @@ export async function registerVendorRoutes(app) {
       settingsDirty = true
     }
 
+    const effectivePlanId = updated.planId
+    const entitlementPatch = {}
+    if (panelIncluded !== undefined) entitlementPatch.panelIncluded = Boolean(panelIncluded)
+    if (customAutoExportIncluded !== undefined) {
+      entitlementPatch.customAutoExportIncluded = Boolean(customAutoExportIncluded)
+    }
+    if (Object.keys(entitlementPatch).length) {
+      if (!isEnterprisePlan(effectivePlanId)) {
+        return reply.code(400).send({
+          error: `Agency entitlements apply only on the ${planDisplayName('enterprise')} plan.`,
+          code: 'ENTITLEMENTS_AGENCY_ONLY',
+        })
+      }
+      nextSettings = patchOrgEntitlements(nextSettings, entitlementPatch)
+      settingsDirty = true
+      await appendAudit(app.prisma, {
+        organizationId: org.id,
+        actorId: request.auth.userId,
+        action: 'organization.entitlements',
+        targetEntity: 'Organization',
+        targetId: org.id,
+      })
+    }
+
     if (settingsDirty) {
       await app.prisma.organization.update({
         where: { id: org.id },
@@ -642,6 +683,8 @@ export async function registerVendorRoutes(app) {
       surveyDomain: organizationSurveyDomain,
       billingRequest: serializeBillingRequest(nextSettings),
       trialExpired: isTrialExpired(updated),
+      entitlements: readOrgEntitlements(nextSettings),
+      panelAvailable: panelAvailableForOrg(updated.planId, nextSettings),
     }
   })
 
