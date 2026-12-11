@@ -114,7 +114,7 @@ export const MARKETING_FEATURES = {
       tag: 'Differentiator',
       highlight: true,
       title: 'Per-Survey Exclusion Lists',
-      body: 'Upload exclusion or DNC CSVs per survey with automatic screening built into the flow—not a separate spreadsheet cleanup pass.',
+      body: 'Upload exclusion or Do-Not-Contact CSVs per survey with automatic screening built into the flow—not a separate spreadsheet cleanup pass.',
     },
     {
       tag: 'Question types',
