@@ -77,7 +77,7 @@ export const MARKETING_COMPARE = {
   eyebrow: 'The problem with general-purpose tools',
   title: 'Fieldwork agencies build the same workarounds into every project.',
   subtitle:
-    'Per-seat platforms and general-purpose survey tools were not built for recruitment fieldwork. Rescope was.',
+    'Per-seat platforms and general-purpose survey tools were not built for recruitment fieldwork. Rescope was - from day one.',
   generic: {
     title: 'General-purpose survey tools',
     items: [
