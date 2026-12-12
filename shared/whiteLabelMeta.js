@@ -1,5 +1,5 @@
 // ─── White-label document title / favicon helpers (client + server) ─────────
-import { RESCOPESURVEYS_HOST, parseSurveyHost } from './surveyUrl.js'
+import { RESCOPESURVEYS_HOST, parseSurveyHost } from './urls/surveyUrl.js'
 
 export const PLATFORM_DOCUMENT_TITLE = 'Rescope Surveys — Builder'
 
