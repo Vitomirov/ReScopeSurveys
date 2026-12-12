@@ -4,7 +4,7 @@
 // localhost → unified dev (both marketing #/home and app #/ on one origin)
 
 import { RESCOPESURVEYS_HOST } from './surveyUrl.js'
-import { normalizeSignupPlanId } from './planCatalog.js'
+import { normalizeSignupPlanId } from '../billing/planCatalog.js'
 
 export const APP_HOST = `app.${RESCOPESURVEYS_HOST}`
 

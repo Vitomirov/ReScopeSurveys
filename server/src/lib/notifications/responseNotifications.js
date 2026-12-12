@@ -1,10 +1,10 @@
 /**
  * API-mode new-since-export counts.
- * Same semantics as shared/responseNotifications.js: timestamp > last export
+ * Same semantics as shared/exports/responseNotifications.js: timestamp > last export
  * (or all responses when a survey has never been exported).
  */
 import { Prisma } from '@prisma/client'
-import { buildNotificationsPayload } from '../../../../shared/responseNotifications.js'
+import { buildNotificationsPayload } from '../../../../shared/exports/responseNotifications.js'
 
 export { buildNotificationsPayload }
 

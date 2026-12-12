@@ -2,7 +2,7 @@
  * One-time platform-owner alert when an org's free trial period has ended.
  * Idempotent via organization.settings.trialExpiredNotifiedAt.
  */
-import { isTrialExpired } from '../../../../shared/subscriptionEnding.js'
+import { isTrialExpired } from '../../../../shared/billing/subscriptionEnding.js'
 import { planById } from './billingPlans.js'
 import { notifyPlatformOwnersOfTrialExpired } from '../auth/accountLinks.js'
 

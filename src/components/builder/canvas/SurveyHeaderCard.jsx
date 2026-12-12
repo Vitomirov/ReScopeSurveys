@@ -6,6 +6,10 @@ import {
   FingerprintSettings, DNCManager, SurveyMetadata,
 } from '@/components/builder'
 import { DEFAULT_SCREEN_MESSAGES } from '@/constants/survey/surveyDefaults'
+import {
+  getPanelRedirectSettingsErrors,
+  normalizePanelRedirectUrlInput,
+} from '@shared/panel/panelRedirect.js'
 
 export function SurveyHeaderCard({ survey, items = [], dispatch, hasItems = false }) {
   const prevHasItemsRef = useRef(hasItems)
@@ -71,6 +75,8 @@ export function SurveyHeaderCard({ survey, items = [], dispatch, hasItems = fals
 
           <ScreenOutMessages survey={survey} dispatch={dispatch} />
 
+          <PanelRedirectLinks survey={survey} dispatch={dispatch} />
+
           <FingerprintSettings survey={survey} dispatch={dispatch} />
           <DNCManager surveyId={survey.id} />
         </div>
@@ -117,6 +123,105 @@ function ScreenOutMessages({ survey, dispatch }) {
         </div>
       </div>
     </details>
+  )
+}
+
+function PanelRedirectLinks({ survey, dispatch }) {
+  const fieldErrors = getPanelRedirectSettingsErrors(survey.settings)
+  const maxRaw = survey.settings?.maxCompletes
+  const maxDisplay = maxRaw == null || maxRaw === '' ? '' : String(maxRaw)
+
+  const blurNormalize = (key) => (e) => {
+    const next = normalizePanelRedirectUrlInput(e.target.value)
+    if (next !== e.target.value) {
+      dispatch({ type: 'SET_SURVEY_SETTING', key, value: next })
+    }
+  }
+
+  return (
+    <details className="mt-3 border-t border-ink-100 pt-3">
+      <summary className="text-xs font-semibold text-ink-500 uppercase tracking-wider cursor-pointer hover:text-ink-800 select-none flex items-center gap-1.5 transition-colors">
+        <span>↗</span> Panel redirect links
+      </summary>
+      <div className="mt-3 space-y-4">
+        <p className="text-xs text-ink-400 leading-relaxed">
+          Return respondents to your panel after the survey. Query parameters on the invitation link (e.g.{' '}
+          <span className="font-mono text-ink-500">?pid=…&amp;uid=…</span>) are saved with each response and copied
+          onto redirect URLs. Placeholders like <span className="font-mono">?uid=[USER_ID]</span> are filled from
+          the invitation. Invalid URLs block save until fixed.
+        </p>
+        <div>
+          <label className="text-xs font-semibold text-ink-500 mb-1 block">Max completes</label>
+          <input
+            type="number"
+            min={1}
+            step={1}
+            value={maxDisplay}
+            onChange={e => {
+              const v = e.target.value.trim()
+              dispatch({
+                type: 'SET_SURVEY_SETTING',
+                key: 'maxCompletes',
+                value: v === '' ? null : Number(v),
+              })
+            }}
+            placeholder="Unlimited"
+            className={`input-base text-sm w-32 ${fieldErrors.maxCompletes ? 'border-rose-400' : ''}`}
+          />
+          {fieldErrors.maxCompletes && (
+            <p className="text-xs text-rose-600 mt-1">{fieldErrors.maxCompletes}</p>
+          )}
+        </div>
+        <RedirectUrlField
+          label="Completed"
+          fieldKey="completeRedirectUrl"
+          value={survey.settings?.completeRedirectUrl || ''}
+          error={fieldErrors.completeRedirectUrl}
+          onChange={value => dispatch({ type: 'SET_SURVEY_SETTING', key: 'completeRedirectUrl', value })}
+          onBlur={blurNormalize('completeRedirectUrl')}
+          placeholder="https://panel.example.com/survey/complete"
+        />
+        <RedirectUrlField
+          label="Screened out"
+          fieldKey="terminateRedirectUrl"
+          value={survey.settings?.terminateRedirectUrl || ''}
+          error={fieldErrors.terminateRedirectUrl}
+          onChange={value => dispatch({ type: 'SET_SURVEY_SETTING', key: 'terminateRedirectUrl', value })}
+          onBlur={blurNormalize('terminateRedirectUrl')}
+          placeholder="https://panel.example.com/survey/terminate"
+        />
+        <RedirectUrlField
+          label="Quota full"
+          fieldKey="quotaFullRedirectUrl"
+          value={survey.settings?.quotaFullRedirectUrl || ''}
+          error={fieldErrors.quotaFullRedirectUrl}
+          onChange={value => dispatch({ type: 'SET_SURVEY_SETTING', key: 'quotaFullRedirectUrl', value })}
+          onBlur={blurNormalize('quotaFullRedirectUrl')}
+          placeholder="https://panel.example.com/survey/quota"
+        />
+      </div>
+    </details>
+  )
+}
+
+function RedirectUrlField({ label, value, error, onChange, onBlur, placeholder }) {
+  return (
+    <div>
+      <label className="text-xs font-semibold text-ink-500 mb-1 block">{label}</label>
+      <input
+        type="url"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        onBlur={onBlur}
+        placeholder={placeholder}
+        className={`input-base text-sm font-mono ${error ? 'border-rose-400 focus:ring-rose-200' : ''}`}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      {error && (
+        <p className="text-xs text-rose-600 mt-1">{error}</p>
+      )}
+    </div>
   )
 }
 

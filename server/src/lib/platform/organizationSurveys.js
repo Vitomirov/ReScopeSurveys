@@ -3,7 +3,7 @@
  * Scoped to the organization, never to the staff user who created the survey.
  * Panel-only employees have no surveys of their own.
  */
-import { resolveSurveyHost } from '../../../../shared/surveyUrl.js'
+import { resolveSurveyHost } from '../../../../shared/urls/surveyUrl.js'
 
 export const ORG_SURVEY_LIST_LIMIT = 200
 

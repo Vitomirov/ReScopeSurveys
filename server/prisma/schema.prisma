@@ -20,7 +20,8 @@ model Organization {
   users          User[]
   surveys        Survey[]
   responses      Response[]
-  surveyExports  SurveyExport[]
+  surveyExports       SurveyExport[]
+  exportDispatches    SurveyExportDispatch[]
   clients        Client[]
   topics         Topic[]
   surveyTypes    SurveyType[]
@@ -137,7 +138,8 @@ model Survey {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User?        @relation("SurveyCreator", fields: [createdById], references: [id], onDelete: SetNull)
   responses     Response[]
-  surveyExports SurveyExport[]
+  surveyExports        SurveyExport[]
+  exportDispatch       SurveyExportDispatch?
   surveyImports SurveyImport[]
   dncEntries    DncEntry[]
 
@@ -201,6 +203,22 @@ model SurveyExport {
   @@index([surveyId, exportedAt(sort: Desc)])
   @@index([organizationId])
   @@map("survey_exports")
+}
+
+/// Pending automated export email cycle (debounce + max-wait) per survey.
+model SurveyExportDispatch {
+  surveyId         String   @id @map("survey_id")
+  organizationId   String   @map("organization_id")
+  cycleStartedAt   DateTime @map("export_dispatch_cycle_started_at")
+  lastEventAt      DateTime @map("export_dispatch_last_event_at")
+  scheduledDueAt   DateTime @map("export_dispatch_scheduled_due_at")
+
+  survey       Survey       @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([scheduledDueAt])
+  @@index([organizationId])
+  @@map("survey_export_dispatches")
 }
 
 /// Per-organization API keys for survey import webhooks (hashed at rest).

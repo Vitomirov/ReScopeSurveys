@@ -10,8 +10,8 @@ import { FieldHint } from '@/components/auth/shared/AuthFormParts.jsx'
 import { AuthSplitLayout } from '@/components/auth/layout/AuthSplitLayout.jsx'
 import { PricingCompareLink } from '@/website/components/Pricing.jsx'
 import { nav } from '@/utils/routing/appRoute'
-import { normalizeSignupPlanId } from '@shared/planCatalog.js'
-import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
+import { normalizeSignupPlanId } from '@shared/billing/planCatalog.js'
+import { PASSWORD_HINT, validatePassword } from '@shared/auth/passwordPolicy.js'
 
 export function LoginPage({ onLogin, initialMode = 'login', onGoHome, signupPlanId = 'free_trial' }) {
   const [mode, setMode] = useState(initialMode)

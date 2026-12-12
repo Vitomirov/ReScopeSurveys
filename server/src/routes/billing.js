@@ -19,7 +19,13 @@ import {
   withAccessStatus,
 } from '../lib/auth/orgAccess.js'
 import { grantFromFlags, resolveProductGrant } from '../lib/auth/productAccess.js'
-import { isEnterprisePlan } from '../../../shared/surveyUrl.js'
+import { planDisplayName } from '../../../shared/billing/planCatalog.js'
+import { isEnterprisePlan } from '../../../shared/urls/surveyUrl.js'
+import {
+  panelAvailableForOrg,
+  patchOrgEntitlements,
+  readOrgEntitlements,
+} from '../../../shared/billing/orgEntitlements.js'
 import {
   readSurveyDomain,
   readEffectiveSurveyDomain,
@@ -31,9 +37,8 @@ import {
 } from '../lib/platform/orgSettings.js'
 import { checkDomainVerificationDns } from '../lib/platform/checkDomainVerificationDns.js'
 import { sanitizeOrgBrandKit, sanitizeEmbedOrigins } from '../lib/branding/brandEnforcement.js'
-import { generateSquareFavicon } from '../lib/branding/faviconGenerate.js'
-import { planFeatureSummary } from '../../../shared/planFeatures.js'
-import { normalizeDomainVerification, defaultDomainVerification } from '../../../shared/domainVerification.js'
+import { planFeatureSummary } from '../../../shared/billing/planFeatures.js'
+import { normalizeDomainVerification, defaultDomainVerification } from '../../../shared/branding/domainVerification.js'
 import {
   countOrgBillingNotifications,
   markOrgBillingSeen,
@@ -51,7 +56,7 @@ import {
   readTrialExpiredNotifiedAt,
   withTrialExpiredNotifiedAt,
 } from '../lib/billing/trialExpiryNotice.js'
-import { isTrialExpired } from '../../../shared/subscriptionEnding.js'
+import { isTrialExpired } from '../../../shared/billing/subscriptionEnding.js'
 import {
   notifyPlatformOwnersOfBillingRequest,
   sendVerificationEmail,
@@ -295,7 +300,7 @@ export async function registerBillingRoutes(app) {
     const orgId = request.organizationId
     const subscription = await ensureOrgBilling(app.prisma, orgId)
     if (!planFeatureSummary(subscription.planId).customDomain) {
-      return reply.code(403).send({ error: 'Custom domain requires an Enterprise plan.' })
+      return reply.code(403).send({ error: `Custom domain requires the ${planDisplayName('enterprise')} plan.` })
     }
     const org = await app.prisma.organization.findUnique({ where: { id: orgId } })
     const domain = readSurveyDomain(org?.settings)
@@ -322,7 +327,7 @@ export async function registerBillingRoutes(app) {
     const orgId = request.organizationId
     const subscription = await ensureOrgBilling(app.prisma, orgId)
     if (!planFeatureSummary(subscription.planId).customDomain) {
-      return reply.code(403).send({ error: 'Custom domain requires an Enterprise plan.' })
+      return reply.code(403).send({ error: `Custom domain requires the ${planDisplayName('enterprise')} plan.` })
     }
     const org = await app.prisma.organization.findUnique({ where: { id: orgId } })
     const current = readDomainVerification(org?.settings)
@@ -493,7 +498,10 @@ export async function registerVendorRoutes(app) {
         trialExpired: isTrialExpired(subscription),
       },
       users: org.users.map(serializeVendorUser),
-      panelAvailable: Boolean(subscription && isEnterprisePlan(subscription.planId)),
+      entitlements: readOrgEntitlements(settings),
+      panelAvailable: Boolean(
+        subscription && panelAvailableForOrg(subscription.planId, settings),
+      ),
       subscription: subscription ? serializeSubscription(subscription) : null,
       invoices:     org.invoices.map(serializeInvoice),
     }
@@ -588,7 +596,16 @@ export async function registerVendorRoutes(app) {
   })
 
   app.patch('/api/vendor/organizations/:orgId/subscription', { preHandler: requirePlatformOwner }, async (request, reply) => {
-    const { planId, status, seats, priceCents, currentPeriodEnd, surveyDomain } = request.body ?? {}
+    const {
+      planId,
+      status,
+      seats,
+      priceCents,
+      currentPeriodEnd,
+      surveyDomain,
+      panelIncluded,
+      customAutoExportIncluded,
+    } = request.body ?? {}
     const org = await app.prisma.organization.findUnique({
       where: { id: request.params.orgId },
     })
@@ -643,6 +660,30 @@ export async function registerVendorRoutes(app) {
       settingsDirty = true
     }
 
+    const effectivePlanId = updated.planId
+    const entitlementPatch = {}
+    if (panelIncluded !== undefined) entitlementPatch.panelIncluded = Boolean(panelIncluded)
+    if (customAutoExportIncluded !== undefined) {
+      entitlementPatch.customAutoExportIncluded = Boolean(customAutoExportIncluded)
+    }
+    if (Object.keys(entitlementPatch).length) {
+      if (!isEnterprisePlan(effectivePlanId)) {
+        return reply.code(400).send({
+          error: `Agency entitlements apply only on the ${planDisplayName('enterprise')} plan.`,
+          code: 'ENTITLEMENTS_AGENCY_ONLY',
+        })
+      }
+      nextSettings = patchOrgEntitlements(nextSettings, entitlementPatch)
+      settingsDirty = true
+      await appendAudit(app.prisma, {
+        organizationId: org.id,
+        actorId: request.auth.userId,
+        action: 'organization.entitlements',
+        targetEntity: 'Organization',
+        targetId: org.id,
+      })
+    }
+
     if (settingsDirty) {
       await app.prisma.organization.update({
         where: { id: org.id },
@@ -651,11 +692,28 @@ export async function registerVendorRoutes(app) {
       app.cache.invalidateOrg(org.id)
     }
 
+    if (entitlementPatch.panelIncluded !== undefined) {
+      const includePanel = Boolean(entitlementPatch.panelIncluded)
+      const updatedUsers = await app.prisma.user.updateMany({
+        where: { organizationId: org.id },
+        data: { canUsePanel: includePanel },
+      })
+      if (updatedUsers.count > 0) {
+        const members = await app.prisma.user.findMany({
+          where: { organizationId: org.id },
+          select: { id: true },
+        })
+        members.forEach((member) => app.cache.invalidateUser(member.id))
+      }
+    }
+
     return {
       subscription: serializeSubscription(updated),
       surveyDomain: organizationSurveyDomain,
       billingRequest: serializeBillingRequest(nextSettings),
       trialExpired: isTrialExpired(updated),
+      entitlements: readOrgEntitlements(nextSettings),
+      panelAvailable: panelAvailableForOrg(updated.planId, nextSettings),
     }
   })
 

@@ -1,7 +1,7 @@
 # Rescope Surveys — Product context
 
 **Audience:** sales, pricing, investor/partner presentations.  
-**Rule:** claim only what ships today. Sources: `shared/planCatalog.js`, `shared/planFeatures.js`, builder registries, import/MCP code, and ops docs (`ARCHITECTURE.md`, `OPERATIONS.md`, `SURVEY_IMPORT.md`).
+**Rule:** claim only what ships today. Sources: `shared/billing/planCatalog.js`, `shared/billing/planFeatures.js`, builder registries, import/MCP code, and ops docs (`ARCHITECTURE.md`, `OPERATIONS.md`, `SURVEY_IMPORT.md`).
 
 Catalog dollar amounts are **marketing defaults**, not a locked public price list — plan changes are manual (`selfService: false`), and copy already says final rates are confirmed before billing.
 
@@ -49,7 +49,8 @@ All of the above are authorable in the builder and answered in the taker (regist
 | Skip / branch to page | Yes | Branch engine → page breaks |
 | Answer piping | Yes | Prior answers into stems/options/text blocks |
 | Option randomization | Yes | Per-question flag |
-| External redirects | Yes | Rule-matched URL redirects |
+| External redirects | Yes | Rule-matched URL redirects mid-survey |
+| Panel outcome redirects | Yes | Complete / screen-out / quota-full URLs; invitation params stored on responses and in CSV; optional max completes |
 | Navigation / force-stay lock | Yes | Per-page and all-pages dwell |
 | Cover page + branding surfaces | Yes | Logo, cover, start CTA; plan-gated brand kit / theme |
 | Device fingerprinting | Yes | Configurable signals on survey settings |
@@ -152,7 +153,7 @@ Agencies should plan to export CSV into their usual analysis stack.
 
 ## 8. Plans & feature gates (for pricing)
 
-Source of truth: `shared/planCatalog.js` + `shared/planFeatures.js`.
+Source of truth: `shared/billing/planCatalog.js` + `shared/billing/planFeatures.js`.
 
 | | Free Trial | Starter | Professional | Enterprise |
 |--|-----------|---------|--------------|------------|

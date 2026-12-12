@@ -2,14 +2,15 @@ import { useState, useEffect } from 'react'
 import { CopyButton } from '@/components/ui'
 import { useApi } from '@/config/api'
 import { fetchBillingOverview } from '@/api/platform/billing'
+import { planDisplayName } from '@shared/billing/planCatalog.js'
 import {
   buildShareableSurveyUrl,
   isEnterprisePlan,
   isPublicPathLocked,
   normalizeSurveyDomain,
-} from '@shared/surveyUrl.js'
-import { buildEmbedUrl, buildEmbedSnippet } from '@shared/embedProtocol.js'
-import { canEmbedOnOwnSites } from '@shared/planFeatures.js'
+} from '@shared/urls/surveyUrl.js'
+import { buildEmbedUrl, buildEmbedSnippet } from '@shared/branding/embedProtocol.js'
+import { canEmbedOnOwnSites } from '@shared/billing/planFeatures.js'
 
 export function ShareableSurveyUrl({ survey, planId: planIdProp, surveyDomain: surveyDomainProp }) {
   const [planId, setPlanId] = useState(planIdProp || 'starter')
@@ -92,7 +93,7 @@ export function ShareableSurveyUrl({ survey, planId: planIdProp, surveyDomain: s
           ) : (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
               {needsEnterpriseDomain
-                ? 'Enterprise survey domain is not configured yet. Ask your platform administrator to set it in the Platform console.'
+                ? `${planDisplayName('enterprise')} survey domain is not configured yet. Ask your platform administrator to set it in the Platform console.`
                 : 'Survey URL is not available yet.'}
             </p>
           )}

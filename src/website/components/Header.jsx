@@ -9,6 +9,7 @@ import { Button } from './Button'
 
 export function Header({ isAuthenticated, onNavHash }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
   const menuId = useId()
   const primary = isAuthenticated ? MARKETING_NAV.signedInPrimaryCta : MARKETING_NAV.primaryCta
 
@@ -36,8 +37,15 @@ export function Header({ isAuthenticated, onNavHash }) {
     return () => window.removeEventListener('resize', onResize)
   }, [closeMenu])
 
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   return (
-    <header>
+    <header className={scrolled ? 'is-scrolled' : undefined}>
       <div className="wrap nav">
         <button type="button" className="nav-brand" onClick={() => navigate('#top')} aria-label={`${APP_NAME} home`}>
           <img src={logoSmUrl} alt="" className="nav-logo-sm" draggable={false} />
@@ -95,7 +103,7 @@ export function Header({ isAuthenticated, onNavHash }) {
                       closeMenu()
                     }}
                   >
-                    Go to dashboard
+                    {MARKETING_NAV.signedInPrimaryCta.label}
                   </button>
                 )}
                 {MARKETING_NAV.links.map(link => (

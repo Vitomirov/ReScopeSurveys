@@ -2,7 +2,12 @@ import { UserX, Zap } from 'lucide-react'
 
 import { DEFAULT_SCREEN_MESSAGES } from '@/constants/survey/surveyDefaults'
 
-export function TerminationScreen({ settings, terminatedBy, isPublic = false }) {
+export function TerminationScreen({
+  settings,
+  terminatedBy,
+  isPublic = false,
+  panelRedirectUrl = null,
+}) {
   const title   = settings?.terminateTitle   || DEFAULT_SCREEN_MESSAGES.terminateTitle
   const message = settings?.terminateMessage || DEFAULT_SCREEN_MESSAGES.terminateMessage
   return (
@@ -18,6 +23,12 @@ export function TerminationScreen({ settings, terminatedBy, isPublic = false }) 
           <p className="text-xs text-rose-500 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-4">
             Triggered by: <strong>{terminatedBy.blockTitle}</strong>
           </p>
+        )}
+        {panelRedirectUrl && !isPublic && (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl mb-4 text-left">
+            <p className="text-xs text-amber-800 font-medium mb-1">Preview — would redirect to:</p>
+            <p className="text-xs font-mono text-amber-900 break-all">{panelRedirectUrl}</p>
+          </div>
         )}
         {!isPublic && (
           <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl mb-6">

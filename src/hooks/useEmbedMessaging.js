@@ -1,5 +1,5 @@
 import { useEffect, useRef, useCallback } from 'react'
-import { buildEmbedMessage, EMBED_EVENTS, resolveParentOrigin } from '@shared/embedProtocol.js'
+import { buildEmbedMessage, EMBED_EVENTS, resolveParentOrigin } from '@shared/branding/embedProtocol.js'
 
 export function useEmbedMessaging({ enabled, surveyId, allowedOrigins = [] }) {
   const rootRef = useRef(null)

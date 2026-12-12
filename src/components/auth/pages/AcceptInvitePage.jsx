@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { acceptInvite, previewInvite } from '@/api/auth/account'
 import { updateSession } from '@/utils/data/authStore'
 import { AUTH_ACCOUNT, AUTH_VALIDATION } from '@/constants/auth/authCopy'
-import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
+import { PASSWORD_HINT, validatePassword } from '@shared/auth/passwordPolicy.js'
 import { InlineLoader } from '@/components/ui'
 import { AccountPageShell, Field, FormNotice, PasswordField, SubmitButton } from '@/components/auth/shared/AuthFormParts.jsx'
 

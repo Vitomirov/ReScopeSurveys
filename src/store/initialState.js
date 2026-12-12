@@ -1,5 +1,6 @@
 import {
   DEFAULT_DATE_FORMAT,
+  DEFAULT_PANEL_REDIRECT_URLS,
   DEFAULT_SCREEN_MESSAGES,
   DEFAULT_START_BUTTON_TEXT,
   DEFAULT_SURVEY_TITLE,
@@ -27,6 +28,7 @@ export const INITIAL_STATE = {
     settings: {
       onePerPage: true,
       ...DEFAULT_SCREEN_MESSAGES,
+      ...DEFAULT_PANEL_REDIRECT_URLS,
       fingerprinting: {
         enabled: false,
         signals: {

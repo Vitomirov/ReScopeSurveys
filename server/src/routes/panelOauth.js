@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { ACCESS_COOKIE } from '../lib/auth/cookies.js'
-import { assertPanelAllowed, hasPanelGrant } from '../lib/auth/productAccess.js'
+import { assertPanelAllowed, isPanelActiveForUser } from '../lib/auth/productAccess.js'
 import { hashToken } from '../lib/auth/refreshTokens.js'
 import { loadOrgPlanContext } from '../lib/branding/brandEnforcement.js'
 import { readEffectiveSurveyDomain } from '../lib/platform/orgSettings.js'
@@ -86,11 +86,8 @@ export async function registerPanelOauthRoutes(app) {
       return reply.redirect(`${app.config.appUrl}/#/login`)
     }
 
-    if (!hasPanelGrant(user)) {
-      return reply.redirect(denyRedirect(redirectUri, state))
-    }
     const panel = await assertPanelAllowed(app.prisma, user.organizationId)
-    if (!panel.ok) {
+    if (!panel.ok || !isPanelActiveForUser(user, panel.ok)) {
       return reply.redirect(denyRedirect(redirectUri, state))
     }
 
@@ -168,16 +165,11 @@ export async function registerPanelOauthRoutes(app) {
         canUsePanel: true,
       },
     })
-    if (
-      !user
-      || user.organizationId !== row.organizationId
-      || !hasPanelGrant(user)
-    ) {
+    const panel = user && user.organizationId === row.organizationId
+      ? await assertPanelAllowed(app.prisma, user.organizationId)
+      : { ok: false }
+    if (!user || !panel.ok || !isPanelActiveForUser(user, panel.ok)) {
       return reply.code(403).send({ error: 'Panel access denied.', code: 'PANEL_DENIED' })
-    }
-    const panel = await assertPanelAllowed(app.prisma, user.organizationId)
-    if (!panel.ok) {
-      return reply.code(403).send({ error: panel.error, code: panel.code })
     }
 
     return {

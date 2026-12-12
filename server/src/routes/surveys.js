@@ -15,6 +15,7 @@ import { sanitizeSurveyHtml, sanitizeSurveyItems } from '../lib/survey/persisten
 import { appendAudit } from '../lib/audit.js'
 import { loadPlatformLists } from '../lib/survey/persistence/platformLists.js'
 import { prepareSurveyData, persistNewSurvey } from '../lib/survey/persistence/persistSurvey.js'
+import { mergeValidatedSurveySettings } from '../lib/survey/persistence/sanitizeSurveySettings.js'
 
 function denyWithoutBuilder(request, reply) {
   if (request.auth?.canUseBuilder === false) {
@@ -71,7 +72,18 @@ export async function registerSurveyRoutes(app) {
         return reply.code(400).send({ error: 'revision is required for existing surveys' })
       }
 
-      const nextSurvey = survey !== undefined ? sanitizeSurveyHtml(survey) : undefined
+      let nextSurvey = survey !== undefined ? sanitizeSurveyHtml(survey) : undefined
+      if (nextSurvey?.settings) {
+        const validated = mergeValidatedSurveySettings(nextSurvey.settings)
+        if (!validated.ok) {
+          return reply.code(400).send({
+            error: 'Invalid panel redirect settings',
+            code: 'PANEL_REDIRECT_INVALID',
+            fields: validated.errors,
+          })
+        }
+        nextSurvey = { ...nextSurvey, settings: validated.settings }
+      }
       const nextItems = items !== undefined ? sanitizeSurveyItems(items) : undefined
 
       const needsPublicPath = !existing.publicPath || !existing.survey?.publicPath

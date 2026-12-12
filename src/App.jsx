@@ -9,7 +9,9 @@ import { AUTH_ERRORS } from '@/constants/auth/authCopy'
 import { useApi } from '@/config/api'
 import { prefetchForRoute } from '@/utils/routing/routePrefetch'
 import { useRoute, nav, navMarketingHome, isMarketingRoute, isAccountLinkView } from '@/utils/routing/appRoute'
-import { isMarketingSiteHost, usesSplitSiteHosts, assignAppRoute } from '@shared/siteHosts.js'
+import { isMarketingSiteHost, usesSplitSiteHosts, assignAppRoute } from '@shared/urls/siteHosts.js'
+import { downloadExportCsv } from '@/api/survey/exports'
+import { downloadCSV } from '@/utils/csvExport'
 import { isNewSurveyDraft, markNewSurveyDraft } from '@/utils/data/surveyDrafts'
 import {
   SURVEY_BUSY_LOAD,
@@ -48,6 +50,14 @@ function OrgAppShell({ session, children }) {
 
 /** Load the survey named by the route — public payload for the taker link. */
 async function fetchEntry(view, id, { byPath = false, clientDomain = null, isEmbed = false } = {}) {
+  if (view === 'preview' && id) {
+    const { readPreviewSnapshot } = await import('@/utils/routing/previewSnapshot')
+    const snap = readPreviewSnapshot(id)
+    if (snap) {
+      return { id, survey: snap.survey, items: snap.items, revision: null }
+    }
+  }
+
   if (useApi) {
     const { getSurvey, getPublicSurvey, getPublicSurveyByPath, payloadToLibraryEntry } =
       await import('@/api/survey/surveys')
@@ -171,7 +181,10 @@ export default function App() {
   const [session, setSession] = useState(() => (useApi ? null : getSession()))
   const [authChecking, setAuthChecking] = useState(() => useApi)
   const { toast }             = useToast()
-  const { view, id, byPath, clientDomain, isEmbed, openExport, signupPlanId, token } = useRoute()
+  const {
+    view, id, byPath, clientDomain, isEmbed, openExport, signupPlanId, token,
+    surveyId: exportSurveyId, exportId,
+  } = useRoute()
   const isPublic              = view === 'take'
   const ownerSession          = isPlatformOwner(session)
   const { status, entry }     = useSurveyEntry(
@@ -222,6 +235,28 @@ export default function App() {
   }, [session, view])
 
   useEffect(() => {
+    if (view !== 'export-download' || !session || !useApi) return
+    let alive = true
+    ;(async () => {
+      try {
+        if (!exportSurveyId || !exportId) {
+          throw new Error('Missing export link parameters')
+        }
+        const { blob, filename } = await downloadExportCsv(exportSurveyId, exportId)
+        if (!alive) return
+        downloadCSV(blob, filename)
+        toast({ message: 'Download started.', type: 'success' })
+      } catch (err) {
+        if (!alive) return
+        toast({ message: err.message || 'Could not download export', type: 'error' })
+      } finally {
+        if (alive) nav('dashboard')
+      }
+    })()
+    return () => { alive = false }
+  }, [view, session, exportSurveyId, exportId, toast])
+
+  useEffect(() => {
     if (!ownerSession) return
     if (view === 'builder' || view === 'preview') nav('dashboard')
   }, [ownerSession, view])
@@ -262,6 +297,7 @@ export default function App() {
           isPublic
           isEmbed={isEmbed}
           branding={entry.branding}
+          quotaFull={entry.quotaFull === true}
         />
       </Page>
     )
@@ -294,12 +330,12 @@ export default function App() {
       return <PageLoader label="Opening sign-in…" />
     }
 
-    const authGateViews = ['login', 'signup', 'builder', 'preview']
+    const authGateViews = ['login', 'signup', 'builder', 'preview', 'export-download']
     if (authGateViews.includes(view) || (splitHosts && !onMarketingHost)) {
       return (
         <Page title="Sign-in error" label="Loading…">
           <LoginPage
-            initialMode={authGateViews.includes(view) ? authMode : 'login'}
+            initialMode={view === 'signup' ? 'signup' : 'login'}
             onGoHome={goMarketing}
             signupPlanId={signupPlanId ?? 'free_trial'}
             onLogin={(s) => { prefetchForRoute({ session: s }); setSession(s) }}
@@ -325,6 +361,10 @@ export default function App() {
         />
       </Page>
     )
+  }
+
+  if (view === 'export-download') {
+    return <PageLoader label="Downloading export…" />
   }
 
   if (session?.canUseBuilder === false && !ownerSession) {

@@ -22,7 +22,7 @@ import {
   resetPasswordEmail,
   verifyEmail,
 } from '../email/authEmails.js'
-import { catalogPlan } from '../../../../shared/planCatalog.js'
+import { catalogPlan } from '../../../../shared/billing/planCatalog.js'
 
 const HOUR_MS = 60 * 60 * 1000
 

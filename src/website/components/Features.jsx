@@ -1,13 +1,15 @@
 import { MARKETING_FEATURES } from '../content/marketingContent'
+import { SectionHead } from './SectionHead'
 
 export function Features() {
   return (
-    <section id={MARKETING_FEATURES.id}>
+    <section id={MARKETING_FEATURES.id} className="section-band">
       <div className="wrap">
-        <div className="section-head">
-          <div className="eyebrow">{MARKETING_FEATURES.eyebrow}</div>
-          <h2>{MARKETING_FEATURES.title}</h2>
-        </div>
+        <SectionHead
+          eyebrow={MARKETING_FEATURES.eyebrow}
+          title={MARKETING_FEATURES.title}
+          subtitle={MARKETING_FEATURES.subtitle}
+        />
         <div className="feat-grid">
           {MARKETING_FEATURES.items.map(feat => (
             <article

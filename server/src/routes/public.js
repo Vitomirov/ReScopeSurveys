@@ -7,8 +7,8 @@ import { sendUpsertResult } from './responses.js'
 import { clientDomainFromRequest, findPublicSurvey } from '../lib/survey/public/surveyPublicPath.js'
 import { buildPublicBrandingPayload } from '../lib/branding/publicBranding.js'
 import { readEmbedAllowedOrigins } from '../lib/platform/orgSettings.js'
-import { resolvePlanId } from '../../../shared/planFeatures.js'
-import { buildFrameAncestorsDirective } from '../../../shared/embedProtocol.js'
+import { resolvePlanId } from '../../../shared/billing/planFeatures.js'
+import { buildFrameAncestorsDirective } from '../../../shared/branding/embedProtocol.js'
 import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { countsSurveyWideFetch } from '../lib/survey/public/publicFetch.js'
 import { isEmailOnDncList, normalizeEmail } from '../lib/survey/response/dncCheck.js'
@@ -18,6 +18,7 @@ import {
   presentedKeyFromRequest,
   rememberWriteKey,
 } from '../lib/survey/response/responseWriteKey.js'
+import { isSurveyQuotaFull } from '../lib/survey/response/panelQuota.js'
 
 const LIVE_SURVEY_SELECT = {
   id: true,
@@ -60,7 +61,7 @@ function applyEmbedSecurityHeaders(reply, { isEmbed, embedOrigins }) {
   reply.header('Content-Security-Policy', `frame-ancestors ${directive}`)
 }
 
-function publicSurveyPayload(row, branding, { embedOrigins = [] } = {}) {
+function publicSurveyPayload(row, branding, { embedOrigins = [], quotaFull = false } = {}) {
   return {
     survey: row.survey,
     items:  row.items,
@@ -68,6 +69,7 @@ function publicSurveyPayload(row, branding, { embedOrigins = [] } = {}) {
       ...branding,
       embedAllowedOrigins: embedOrigins,
     },
+    quotaFull: quotaFull === true,
   }
 }
 
@@ -170,7 +172,15 @@ async function sendPublicSurvey(app, request, reply, row) {
   })
   const embedOrigins = readEmbedAllowedOrigins(settings)
   applyEmbedSecurityHeaders(reply, { isEmbed, embedOrigins })
-  return publicSurveyPayload(row, branding, { embedOrigins: isEmbed ? embedOrigins : [] })
+  const quotaFull = await isSurveyQuotaFull(
+    app.prisma,
+    row.id,
+    row.survey?.settings,
+  )
+  return publicSurveyPayload(row, branding, {
+    embedOrigins: isEmbed ? embedOrigins : [],
+    quotaFull,
+  })
 }
 
 async function enforcePublicLimits(
@@ -284,6 +294,7 @@ export async function registerPublicRoutes(app) {
       organizationId: row.organizationId,
       entry,
       surveyItems: row.items || [],
+      surveySettings: row.survey?.settings,
       presentedKey,
     })
 

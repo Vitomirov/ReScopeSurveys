@@ -11,6 +11,10 @@ import { validateCompleteAnswers } from '../lib/survey/response/completeValidati
 import { sendIfRateLimited } from '../lib/survey/limits/rateLimit.js'
 import { appendAudit } from '../lib/audit.js'
 import { resolveWriteKey } from '../lib/survey/response/responseWriteKey.js'
+import { rowToEntry } from '../lib/survey/response/rowToEntry.js'
+import { touchAutoExportDispatchWithLocalFallback } from '../lib/exports/autoExportDispatch.js'
+import { assertCompleteWithinQuota } from '../lib/survey/response/panelQuota.js'
+import { parseMaxCompletes } from '../../../shared/panel/panelRedirect.js'
 
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
@@ -37,23 +41,10 @@ function hasUnknownQuestionIds(entry, surveyItems) {
   return false
 }
 
-function rowToEntry(row) {
-  const payload = row.payload && typeof row.payload === 'object' ? row.payload : {}
-  return {
-    id:           row.id,
-    surveyId:     row.surveyId,
-    timestamp:    row.timestamp.toISOString(),
-    status:       row.status,
-    pageReached:  payload.pageReached ?? 0,
-    responses:    payload.responses ?? {},
-    companions:   payload.companions ?? {},
-    terminatedBy: payload.terminatedBy ?? null,
-    fingerprint:  payload.fingerprint ?? null,
-  }
-}
-
 function entryToDbFields(entry, surveyId, organizationId) {
-  const { id, status, timestamp, pageReached, responses, companions, terminatedBy, fingerprint } = entry
+  const {
+    id, status, timestamp, pageReached, responses, companions, terminatedBy, fingerprint, panelParams,
+  } = entry
   if (!id || !status) return null
 
   return {
@@ -68,9 +59,18 @@ function entryToDbFields(entry, surveyId, organizationId) {
       companions:   companions ?? {},
       terminatedBy: terminatedBy ?? null,
       fingerprint:  fingerprint ?? null,
+      panelParams:  panelParams && typeof panelParams === 'object' ? panelParams : {},
       answerSchemaVersion: entry.answerSchemaVersion ?? 2,
     },
   }
+}
+
+async function loadSurveySettings(app, surveyId) {
+  const row = await app.prisma.survey.findUnique({
+    where: { id: surveyId },
+    select: { survey: true },
+  })
+  return row?.survey?.settings
 }
 
 export async function upsertResponse(app, {
@@ -78,6 +78,7 @@ export async function upsertResponse(app, {
   organizationId,
   entry,
   surveyItems = [],
+  surveySettings = null,
   publicWriter = null,
 }, replay = false) {
   const normalized = normalizeResponseEntry(entry, surveyItems)
@@ -149,15 +150,62 @@ export async function upsertResponse(app, {
   })
 
   try {
-    const row = await app.prisma.response.upsert({
-      where: { id: data.id },
-      create: data,
-      update: {
-        status:    data.status,
-        timestamp: data.timestamp,
-        payload:   data.payload,
-      },
-    })
+    let row
+    if (data.status === 'complete') {
+      const settings = surveySettings ?? await loadSurveySettings(app, surveyId)
+      const max = parseMaxCompletes(settings?.maxCompletes)
+      if (max != null && !Number.isNaN(max)) {
+        const quota = await app.prisma.$transaction(async (tx) => {
+          const gate = await assertCompleteWithinQuota(tx, {
+            surveyId,
+            responseId: data.id,
+            settings,
+          })
+          if (gate === 'quotaFull') return 'quotaFull'
+          return tx.response.upsert({
+            where: { id: data.id },
+            create: data,
+            update: {
+              status:    data.status,
+              timestamp: data.timestamp,
+              payload:   data.payload,
+            },
+          })
+        })
+        if (quota === 'quotaFull') return { quotaFull: true }
+        row = quota
+      } else {
+        row = await app.prisma.response.upsert({
+          where: { id: data.id },
+          create: data,
+          update: {
+            status:    data.status,
+            timestamp: data.timestamp,
+            payload:   data.payload,
+          },
+        })
+      }
+    } else {
+      row = await app.prisma.response.upsert({
+        where: { id: data.id },
+        create: data,
+        update: {
+          status:    data.status,
+          timestamp: data.timestamp,
+          payload:   data.payload,
+        },
+      })
+    }
+    if (TERMINAL_STATUSES.has(data.status)) {
+      touchAutoExportDispatchWithLocalFallback(app, {
+        surveyId,
+        organizationId,
+        status: data.status,
+        eventAt: data.timestamp,
+      }).catch((err) => {
+        app.log?.warn?.({ err, surveyId }, 'auto export touch failed')
+      })
+    }
     return { row, issuedWriteKey }
   } catch (err) {
     // Two submits of the same id can both pass the empty read, then one hits
@@ -169,6 +217,7 @@ export async function upsertResponse(app, {
       organizationId,
       entry: normalized,
       surveyItems,
+      surveySettings,
       publicWriter,
     }, true)
   }
@@ -212,6 +261,10 @@ export function sendUpsertResult(reply, result) {
   }
   if (result.writeKeyRejected) {
     reply.code(401).send({ error: 'Response write key required', code: 'WRITE_KEY_REQUIRED' })
+    return true
+  }
+  if (result.quotaFull) {
+    reply.code(200).send({ ok: true, quotaFull: true })
     return true
   }
   return false
@@ -300,7 +353,7 @@ export async function registerResponseRoutes(app) {
     if (limited) return limited
 
     const survey = await findAccessibleSurvey(
-      app.prisma, request, request.params.id, reply, { id: true, items: true }
+      app.prisma, request, request.params.id, reply, { id: true, items: true, survey: true }
     )
     if (!survey) return
 
@@ -309,6 +362,7 @@ export async function registerResponseRoutes(app) {
       organizationId: request.organizationId,
       entry: request.body,
       surveyItems: survey.items || [],
+      surveySettings: survey.survey?.settings,
     })
     if (sendUpsertResult(reply, result)) return
 

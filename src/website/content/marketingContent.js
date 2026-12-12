@@ -1,14 +1,29 @@
 /** All marketing copy and CTA ids — edit here for content / SEO tweaks. */
 
+export const MARKETING_TAGLINE = 'Simplicity. Reliability. Efficiency.'
+
+/** Three pillars for the brand signature (CTA band + footer only). */
+export function marketingTaglineParts() {
+  return MARKETING_TAGLINE.replace(/\.\s*$/, '').split('. ').filter(Boolean)
+}
+
+export const MARKETING_CONTACT = {
+  salesEmail: 'sales@rescopesurveys.com',
+  supportEmail: 'support@rescopesurveys.com',
+  bookDemoMailto:
+    'mailto:sales@rescopesurveys.com?subject=Book%20a%2015-minute%20Rescope%20demo',
+}
+
 export const MARKETING_META = {
-  title: 'RE:Scope Surveys — Survey building for fieldwork agencies',
+  title: 'Rescope Surveys — Turn client screeners into live fieldwork surveys',
   description:
-    'Survey building for fieldwork agencies — exclusion lists, logic, and piping without the setup overhead.',
+    'Rescope gives fieldwork teams question types, logic, per-survey exclusion lists, screener import, live mid-field editing, and incremental CSV exports — built for recruitment agencies.',
 }
 
 export const MARKETING_NAV = {
   links: [
     { label: 'Features', hash: '#features' },
+    { label: 'How it works', hash: '#how' },
     { label: 'Pricing', hash: '#pricing' },
     { label: 'Contact', hash: '#contact' },
   ],
@@ -19,14 +34,23 @@ export const MARKETING_NAV = {
 
 export const MARKETING_HERO = {
   eyebrow: 'Survey building for fieldwork agencies',
-  title: "All the survey logic you need. None of the setup time you don't.",
+  title: 'Turn client screeners into live fieldwork surveys in seconds.',
   lede:
-    'RE:Scope gives you the question types, logic, and piping of Alchemer or SurveyMonkey — plus per-survey exclusion lists, built specifically for fieldwork recruitment.',
-  primaryCta: { label: 'Start free trial', ctaId: 'freeTrial' },
-  secondaryCta: { label: 'Talk to us', ctaId: 'contact' },
-  fine: "No card required. Upgrade when you're ready — just contact us.",
+    'Rescope gives fieldwork teams the question types, logic, and per-survey exclusion lists they need—plus instant Excel/CSV and Claude screener import, live mid-field editing, and 1-click deduplicated CSV exports.',
+  primaryCta: { label: 'Start 7-day free trial', ctaId: 'freeTrial' },
+  secondaryCta: { label: 'Book a 15-min demo', ctaId: 'bookDemo' },
+  fine: 'No card required. 7-day free evaluation on real projects.',
+  jumps: [
+    { label: 'Why Rescope', hash: '#why' },
+    { label: 'Features', hash: '#features' },
+    { label: 'Pricing', hash: '#pricing' },
+  ],
   canvas: {
     label: 'Untitled Survey — Screener',
+    workflow: {
+      text: 'screener_v2.xlsx / Claude MCP → Imported in 3s',
+      status: 'Ready to review',
+    },
     blocks: [
       {
         qtype: 'Single select',
@@ -49,26 +73,27 @@ export const MARKETING_HERO = {
 }
 
 export const MARKETING_COMPARE = {
+  id: 'why',
   eyebrow: 'The problem with general-purpose tools',
-  eyebrowColor: '#7FD8C9',
   title: 'Fieldwork agencies build the same workarounds into every project.',
-  subtitle: "General survey platforms weren't built for recruitment and fieldwork. RE:Scope was.",
+  subtitle:
+    'Per-seat platforms and general-purpose survey tools were not built for recruitment fieldwork. Rescope was - from day one.',
   generic: {
-    title: 'Generic survey tools',
+    title: 'General-purpose survey tools',
     items: [
-      'Exclusion and DNC lists managed outside the platform, per project',
-      'Complex logic buried in settings menus built for general use cases',
-      'Screen-out and termination logic bolted on, not native',
-      'Steep setup time for every new survey',
+      'Hours lost waiting on scripters to build messy client screeners',
+      'Per-seat pricing that penalizes adding Project Managers',
+      'Exclusion and Do-Not-Contact lists scrubbed manually in Excel',
+      'Multi-click export menus and cluttered settings you never use',
     ],
   },
   rescope: {
-    title: 'RE:Scope',
+    title: 'Rescope',
     items: [
-      'Exclusion lists live per survey, applied automatically at screening',
-      'Logic, piping, and question types built for fieldwork from day one',
-      'Termination and screen-out logic as a first-class feature',
-      'A simplified builder that gets a survey live faster',
+      'Direct Excel/CSV and Claude MCP import turns screeners into surveys in seconds',
+      'Flat team pricing—no per-seat tax for your Project Managers',
+      'Per-survey exclusion lists filter out Do-Not-Contact respondents automatically',
+      '1-click incremental CSV exports ("Since last export") out of the box',
     ],
   },
 }
@@ -77,37 +102,39 @@ export const MARKETING_FEATURES = {
   id: 'features',
   eyebrow: 'Features',
   title: "Everything a fieldwork survey needs, nothing it doesn't.",
+  subtitle:
+    'Purpose-built for recruitment and fieldwork teams — from screener import through live edits and clean exports.',
   items: [
+    {
+      tag: 'Automation / agency',
+      title: 'Screener & AI Import',
+      body: 'Import structured Excel/CSV screeners or connect your own Claude account via MCP to build surveys in seconds, with human review before going live.',
+    },
     {
       tag: 'Differentiator',
       highlight: true,
-      title: 'Per-survey exclusion lists',
-      body: 'Upload and manage exclusion or DNC lists at the survey level, with automatic screening built into the flow — not a separate spreadsheet process.',
+      title: 'Per-Survey Exclusion Lists',
+      body: 'Upload exclusion or Do-Not-Contact CSVs per survey with automatic screening built into the flow—not a separate spreadsheet cleanup pass.',
     },
     {
       tag: 'Question types',
-      title: 'A full library, simplified',
-      body: "The range of question types you'd expect from Alchemer or SurveyMonkey, presented in a builder that takes minutes to learn.",
+      title: '20 Fieldwork Question Types',
+      body: 'Single/multi-select, 3-level cascading dropdowns, matrix grids, Semantic Differential, MaxDiff, Card Sort, and NPS in a builder that takes minutes to learn.',
     },
     {
       tag: 'Logic',
-      title: 'Termination & screen-out logic',
-      body: 'Set qualifying and disqualifying paths without wiring together conditional rules by hand.',
+      title: 'Screen-Out & Branch Logic',
+      body: 'Set per-option instant termination, AND/OR branching rules, answer piping, dwell locks, and test every path with the built-in branch test runner.',
     },
     {
-      tag: 'Piping',
-      title: 'Text and option piping',
-      body: 'Carry answers and choices forward into later questions automatically, for a survey that reads naturally.',
+      tag: 'Agility',
+      title: 'Live Mid-Field Editing',
+      body: 'Edit questions and options while a survey is Live without taking links offline or duplicating projects.',
     },
     {
-      tag: 'Data quality',
-      title: 'Digital fingerprinting',
-      body: 'Flag duplicate or suspicious respondents automatically, protecting fieldwork sample quality.',
-    },
-    {
-      tag: 'Export',
-      title: 'Filtered CSV export',
-      body: 'Export exactly the data your client needs, filtered and formatted, without a manual cleanup pass.',
+      tag: 'Data quality & export',
+      title: 'Incremental CSV Exports & Fingerprinting',
+      body: 'Automate new complete and/or terminated exports incrementally or configure email exports for each team member included in the project process.',
     },
   ],
 }
@@ -117,47 +144,59 @@ export const MARKETING_STEPS = {
   dimBackground: true,
   eyebrow: 'How it works',
   title: 'From blank canvas to live fieldwork survey.',
+  subtitle: 'Three steps your project managers already follow — without the scripter queue.',
   steps: [
     {
       num: '01',
-      title: 'Build your survey',
-      body: 'Add question types, logic, and piping in a builder designed to be handed to anyone on your team — not just the technical lead.',
+      title: 'Import or build your survey',
+      body: 'Upload a structured Excel/CSV screener, generate via Claude MCP, or build manually in minutes.',
     },
     {
       num: '02',
       title: 'Load your exclusion list',
-      body: 'Attach a DNC or exclusion list to this specific survey. Respondents on it are screened out automatically.',
+      body: 'Attach a DNC (Do Not Contact) or exclusion CSV to the survey so ineligible respondents are screened out automatically.',
     },
     {
       num: '03',
-      title: 'Launch and export',
-      body: 'Send it live, monitor fingerprinting flags as responses come in, then export exactly the fields your client asked for.',
+      title: 'Launch, edit live, and export',
+      body: 'Go live immediately, adjust questions mid-field if client specs change, and download clean incremental CSVs.',
+    },
+  ],
+}
+
+export const MARKETING_TRUST = {
+  eyebrow: 'Trust & privacy',
+  title: 'Built by fieldwork practitioners. Your data stays yours.',
+  items: [
+    {
+      title: 'Built from 8+ years in fieldwork',
+      body:
+        'Created by a survey programmer who built recruitment screeners for UK and US fieldwork agencies—removing every unnecessary click and bottleneck that slows project managers down.',
+    },
+    {
+      title: 'Strict zero-access privacy',
+      body:
+        'Rescope never views, accesses, or touches your surveys or respondent data. You remain the sole Data Controller with full export and permanent delete control.',
     },
   ],
 }
 
 export const MARKETING_FINAL_CTA = {
   id: 'trial',
-  title: 'Get your first survey live this week.',
-  body: "Start free. Upgrade by talking to us when you're ready — no forced credit card, no forced tiers.",
-  cta: { label: 'Start free trial', ctaId: 'freeTrial' },
+  title: 'Get your first screener live this week.',
+  body: 'Test Rescope free for 7 days on a real project. No credit card required.',
+  primaryCta: { label: 'Start 7-day trial', ctaId: 'freeTrial' },
+  secondaryCta: {
+    label: `Contact ${MARKETING_CONTACT.salesEmail}`,
+    ctaId: 'salesEmail',
+  },
 }
 
 export const MARKETING_FOOTER = {
   id: 'contact',
-  note: '© 2026 RE:Scope Surveys. Built for fieldwork market research agencies.',
+  line1: 'Rescope Surveys • Operated by Imperator Consulting',
   links: [
-    { label: 'hello@rescopesurveys.com', href: 'mailto:hello@rescopesurveys.com' },
-    { label: 'Pricing', hash: '#pricing' },
-    { label: 'Features', hash: '#features' },
+    { label: 'Privacy Policy', href: 'https://rescopesurveys.com/privacy' },
+    { label: 'Terms of Service', href: 'https://rescopesurveys.com/terms' },
   ],
-}
-
-/** Shown once until dismissed — remove when the public site is launch-ready. */
-export const MARKETING_DEMO_NOTICE = {
-  storageKey: 'rescope.mktDemoNoticeDismissed',
-  title: 'Demo preview',
-  body:
-    'This website is under active development. Some content, pricing, and layout details are placeholders and may change. Thanks for your understanding.',
-  dismissLabel: 'Close notice',
 }

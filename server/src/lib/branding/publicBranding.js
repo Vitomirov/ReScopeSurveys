@@ -3,14 +3,13 @@
  * Merges org brand kit with per-survey theme overrides and computes which
  * platform-branding flags apply for anonymous survey takers.
  */
-import { mergeBrandThemes, DEFAULT_BRAND_THEME } from '../../../../shared/brandTheme.js'
+import { mergeBrandThemes, DEFAULT_BRAND_THEME } from '../../../../shared/branding/brandTheme.js'
 import {
   canHidePlatformBranding,
   canUseBrandKit,
   mustShowPlatformBranding,
-} from '../../../../shared/planFeatures.js'
-import { whiteLabelFaviconHref } from '../../../../shared/whiteLabelMeta.js'
-import { readBrandKit, readBrandFavicon } from '../platform/orgSettings.js'
+} from '../../../../shared/billing/planFeatures.js'
+import { readBrandKit } from '../platform/orgSettings.js'
 
 /** Build effective theme and flags for public taker responses. */
 export function buildPublicBrandingPayload(

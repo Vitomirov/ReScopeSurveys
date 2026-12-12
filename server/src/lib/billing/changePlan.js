@@ -7,14 +7,14 @@ import {
   isFreeTrialPlan,
   maxSurveys,
   planFeatureSummary,
-} from '../../../../shared/planFeatures.js'
+} from '../../../../shared/billing/planFeatures.js'
 import {
   isPlanDowngrade,
   isPlanUpgrade,
   PLAN_CATALOG_IDS,
   selfServiceTargetPlanIds,
   serializeCatalogPlan,
-} from '../../../../shared/planCatalog.js'
+} from '../../../../shared/billing/planCatalog.js'
 import {
   defaultTrialPeriod,
   planById,

@@ -1,5 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useCallback } from 'react'
-import { PageLoader } from '@/components/ui'
+import { useState, useEffect, useCallback } from 'react'
 import { useSurveyBuilder } from '@/components/builder/hooks/useSurveyBuilder'
 import { BuilderHeader } from '@/components/builder/shell/BuilderHeader'
 import { BuilderWorkspace } from '@/components/builder/shell/BuilderWorkspace'
@@ -12,9 +11,12 @@ import { getSurvey } from '@/api/survey/surveys'
 import { AppAlignedBody } from '@/components/shared/layout/AppBuilderShell.jsx'
 import { ImportReviewBanner } from '@/components/builder/import/ImportReviewBanner.jsx'
 
-const SurveyPreview = lazy(() => import('@/components/taker/SurveyPreview.jsx'))
-
-export function SurveyBuilder({ initialState, initialRevision = null, onBackToDashboard, openExport = false }) {
+export function SurveyBuilder({
+  initialState,
+  initialRevision = null,
+  onBackToDashboard,
+  openExport = false,
+}) {
   const builder = useSurveyBuilder({ initialState, initialRevision, openExport })
   const [showImportQuestions, setShowImportQuestions] = useState(false)
   const [canImport, setCanImport] = useState(false)
@@ -30,19 +32,6 @@ export function SurveyBuilder({ initialState, initialRevision = null, onBackToDa
   const handleJumpToImportItem = useCallback((id) => {
     builder.dispatch({ type: 'SET_ACTIVE_ITEM', id })
   }, [builder.dispatch])
-
-  if (builder.state.showPreview) {
-    return (
-      <Suspense fallback={<PageLoader label="Loading preview…" />}>
-        <SurveyPreview
-          survey={builder.state.survey}
-          items={builder.state.items}
-          onClose={builder.closePreview}
-          branding={builder.previewBranding}
-        />
-      </Suspense>
-    )
-  }
 
   return (
     <div className="min-h-screen bg-surface flex flex-col lg:h-screen lg:overflow-hidden">
@@ -111,6 +100,11 @@ export function SurveyBuilder({ initialState, initialRevision = null, onBackToDa
         items={builder.state.items}
         onCloseTest={() => builder.setShowTest(false)}
         onCloseExport={() => builder.setShowExport(false)}
+        onSetSurveySetting={(key, value) => builder.dispatch({
+          type: 'SET_SURVEY_SETTING',
+          key,
+          value,
+        })}
       />
 
       <ImportQuestionsModal

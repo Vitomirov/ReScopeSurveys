@@ -3,7 +3,7 @@ import { useApi } from '@/config/api'
 import { updateProfile as updateProfileApi } from '@/api/auth/profile'
 import { updateProfileLocal, logout } from '@/utils/data/authStore'
 import { AUTH_ACCOUNT, AUTH_PROFILE, AUTH_VALIDATION } from '@/constants/auth/authCopy'
-import { PASSWORD_HINT, validatePassword } from '@shared/passwordPolicy.js'
+import { PASSWORD_HINT, validatePassword } from '@shared/auth/passwordPolicy.js'
 import { AccountPageShell, FormNotice, PasswordField, SubmitButton } from '@/components/auth/shared/AuthFormParts.jsx'
 import { navMarketingHome } from '@/utils/routing/appRoute'
 

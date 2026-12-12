@@ -7,7 +7,8 @@ import {
   checkDomainVerification,
 } from '@/api/platform/billing'
 import { InlineLoader, useToast } from '@/components/ui'
-import { SURVEY_DNS_CNAME_HOST, SURVEY_DNS_TXT_HOST } from '@shared/domainVerification.js'
+import { planDisplayName } from '@shared/billing/planCatalog.js'
+import { SURVEY_DNS_CNAME_HOST, SURVEY_DNS_TXT_HOST } from '@shared/branding/domainVerification.js'
 
 export function DomainVerificationPanel({ onClose, embedded = false }) {
   const { toast } = useToast()
@@ -70,7 +71,9 @@ export function DomainVerificationPanel({ onClose, embedded = false }) {
     return (
       <div className={embedded ? '' : 'p-6'}>
         {!embedded && <h2 className="text-lg font-bold text-ink-800 mb-2">Custom domain</h2>}
-        <p className="text-sm text-ink-500">Verified custom domains are available on Enterprise plans.</p>
+        <p className="text-sm text-ink-500">
+          {`Verified custom domains are available on ${planDisplayName('enterprise')} plans.`}
+        </p>
         {!embedded && onClose && (
           <button type="button" onClick={onClose} className="btn-ghost mt-4">Close</button>
         )}

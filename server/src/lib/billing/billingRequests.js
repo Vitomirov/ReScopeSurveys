@@ -3,8 +3,8 @@
  * Stored on organization.settings.billingRequest until the platform owner
  * updates the subscription (or the org admin withdraws).
  */
-import { catalogPlan, PLAN_CATALOG_IDS } from '../../../../shared/planCatalog.js'
-import { isFreeTrialPlan } from '../../../../shared/planFeatures.js'
+import { catalogPlan, PLAN_CATALOG_IDS } from '../../../../shared/billing/planCatalog.js'
+import { isFreeTrialPlan } from '../../../../shared/billing/planFeatures.js'
 
 export const BILLING_REQUEST_TYPES = new Set(['change_plan', 'cancel'])
 

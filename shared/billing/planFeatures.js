@@ -1,7 +1,7 @@
 // ─── Subscription feature matrix (shared by client + server) ───────────────
 // Existing survey URL / domain logic lives in surveyUrl.js — do not duplicate it here.
 
-import { isEnterprisePlan } from './surveyUrl.js'
+import { isEnterprisePlan } from '../urls/surveyUrl.js'
 
 export const DEFAULT_PLAN_ID = 'free_trial'
 
@@ -59,6 +59,11 @@ export function canUseSurveyImport(planId) {
   return isEnterprisePlan(planId)
 }
 
+/** Automated since-last-export email (list CTA / Export Manager) — enterprise only. */
+export function canUseEmailExport(planId) {
+  return isEnterprisePlan(planId)
+}
+
 /** Max embed origins per plan (enterprise = unlimited represented as null). */
 export function embedOriginLimit(planId) {
   if (isEnterprisePlan(planId)) return null
@@ -84,6 +89,7 @@ export function planFeatureSummary(planId) {
     customDomain: canUseCustomDomain(resolved),
     brandLock: canEnforceBrandLock(resolved),
     surveyImport: canUseSurveyImport(resolved),
+    emailExport: canUseEmailExport(resolved),
     embedOriginLimit: embedOriginLimit(resolved),
     maxSurveys: maxSurveys(resolved),
     isFreeTrial: isFreeTrialPlan(resolved),

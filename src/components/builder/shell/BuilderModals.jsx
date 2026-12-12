@@ -12,7 +12,15 @@ function ModalLoader({ label }) {
   )
 }
 
-export function BuilderModals({ showTest, showExport, survey, items, onCloseTest, onCloseExport }) {
+export function BuilderModals({
+  showTest,
+  showExport,
+  survey,
+  items,
+  onCloseTest,
+  onCloseExport,
+  onSetSurveySetting,
+}) {
   return (
     <>
       {showTest && (
@@ -22,7 +30,12 @@ export function BuilderModals({ showTest, showExport, survey, items, onCloseTest
       )}
       {showExport && (
         <Suspense fallback={<ModalLoader label="Loading export…" />}>
-          <ExportManager survey={survey} items={items} onClose={onCloseExport} />
+          <ExportManager
+            survey={survey}
+            items={items}
+            onClose={onCloseExport}
+            onSetSurveySetting={onSetSurveySetting}
+          />
         </Suspense>
       )}
     </>

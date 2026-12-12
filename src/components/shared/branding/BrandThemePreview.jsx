@@ -5,7 +5,7 @@ import {
   ensureBrandFontLoaded,
   meetsContrast,
   validateBrandTheme,
-} from '@shared/brandTheme.js'
+} from '@shared/branding/brandTheme.js'
 
 const SAMPLE_OPTIONS = ['Very satisfied', 'Satisfied', 'Neutral']
 

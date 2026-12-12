@@ -10,15 +10,14 @@ import {
   fetchVendorOrganization,
   updateVendorSubscription,
   approveVendorOrganization,
-  updateVendorUserAccess,
   createVendorInvoice,
   deleteVendorOrganization,
 } from '@/api/platform/vendor'
 import { InlineLoader, StatusPill, useToast } from '@/components/ui'
 import { formatMoney, formatDate } from '@/utils/format/format'
-import { normalizeSurveyDomain, isEnterprisePlan } from '@shared/surveyUrl.js'
-import { catalogPlan } from '@shared/planCatalog.js'
-import { grantIncludesPanel, productGrantLabel } from '@/utils/panelLink'
+import { normalizeSurveyDomain } from '@shared/urls/surveyUrl.js'
+import { PLAN_CATALOG_IDS, catalogPlan, planBillingPresentation, planDisplayName } from '@shared/billing/planCatalog.js'
+import { formatCatalogPriceLine } from '@/components/shared/billing/CatalogPlanPrice.jsx'
 import {
   AppShell,
   APP_SHELL_GRID,
@@ -33,15 +32,15 @@ import { AppContentShell } from '@/components/shared/layout/AppContentShell.jsx'
 import { AppWorkspaceColumns } from '@/components/shared/layout/AppWorkspaceColumns.jsx'
 import { roleLabel } from '@/utils/platform/permissions'
 import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { EntitlementCheckbox } from '@/components/dashboard/shared/EntitlementCheckbox.jsx'
+import { readOrgEntitlements } from '@shared/billing/orgEntitlements.js'
 
 const AccountSettingsModal = lazy(() => import('@/components/dashboard/account/AccountSettingsModal.jsx'))
 
-const PLANS = [
-  { id: 'free_trial', name: 'Free Trial' },
-  { id: 'starter', name: 'Starter' },
-  { id: 'professional', name: 'Professional' },
-  { id: 'enterprise', name: 'Enterprise' },
-]
+const PLANS = PLAN_CATALOG_IDS.map(id => ({
+  id,
+  name: catalogPlan(id).name,
+}))
 
 const STATUSES = ['trialing', 'active', 'past_due', 'canceled']
 
@@ -50,6 +49,9 @@ function applyDetailToForm(detail, setters) {
   setters.setPlanId(detail.subscription?.planId ?? 'free_trial')
   setters.setStatus(detail.subscription?.status ?? 'trialing')
   setters.setSurveyDomain(detail.organization.surveyDomain || '')
+  const ent = detail.entitlements ?? readOrgEntitlements(null)
+  setters.setPanelIncluded?.(ent.panelIncluded)
+  setters.setCustomAutoExportIncluded?.(ent.customAutoExportIncluded)
 }
 
 function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack, onDeleted }) {
@@ -59,6 +61,12 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const [planId, setPlanId] = useState(cachedDetail?.subscription?.planId ?? 'starter')
   const [status, setStatus] = useState(cachedDetail?.subscription?.status ?? 'active')
   const [surveyDomain, setSurveyDomain] = useState(cachedDetail?.organization?.surveyDomain ?? '')
+  const [panelIncluded, setPanelIncluded] = useState(
+    () => readOrgEntitlements(null).panelIncluded,
+  )
+  const [customAutoExportIncluded, setCustomAutoExportIncluded] = useState(
+    () => readOrgEntitlements(null).customAutoExportIncluded,
+  )
   const [saving, setSaving] = useState(false)
   const [approving, setApproving] = useState(false)
   const [invoiceAmount, setInvoiceAmount] = useState('')
@@ -66,13 +74,13 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const [showDelete, setShowDelete] = useState(false)
   const [confirmName, setConfirmName] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const [grantSavingId, setGrantSavingId] = useState(null)
-
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const orgData = await fetchVendorOrganization(orgId)
-      applyDetailToForm(orgData, { setDetail, setPlanId, setStatus, setSurveyDomain })
+      applyDetailToForm(orgData, {
+        setDetail, setPlanId, setStatus, setSurveyDomain, setPanelIncluded, setCustomAutoExportIncluded,
+      })
       onCacheDetail(orgId, orgData)
     } catch (err) {
       toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
@@ -83,7 +91,9 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
 
   useEffect(() => {
     if (cachedDetail) {
-      applyDetailToForm(cachedDetail, { setDetail, setPlanId, setStatus, setSurveyDomain })
+      applyDetailToForm(cachedDetail, {
+        setDetail, setPlanId, setStatus, setSurveyDomain, setPanelIncluded, setCustomAutoExportIncluded,
+      })
       setLoading(false)
       return
     }
@@ -93,16 +103,22 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const saveSubscription = async () => {
     setSaving(true)
     try {
-      const data = await updateVendorSubscription(orgId, {
+      const payload = {
         planId,
         status,
         surveyDomain: planId === 'enterprise' ? surveyDomain : '',
-      })
+      }
+      if (planId === 'enterprise') {
+        payload.panelIncluded = panelIncluded
+        payload.customAutoExportIncluded = customAutoExportIncluded
+      }
+      const data = await updateVendorSubscription(orgId, payload)
       setDetail(prev => {
         const next = {
           ...prev,
           subscription: data.subscription,
-          panelAvailable: isEnterprisePlan(data.subscription?.planId),
+          entitlements: data.entitlements ?? prev.entitlements,
+          panelAvailable: Boolean(data.panelAvailable),
           organization: {
             ...prev.organization,
             surveyDomain: data.surveyDomain || '',
@@ -124,27 +140,6 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
       toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
     } finally {
       setSaving(false)
-    }
-  }
-
-  const saveUserAccess = async (userId, productGrant) => {
-    setGrantSavingId(userId)
-    try {
-      const data = await updateVendorUserAccess(orgId, userId, { productGrant })
-      setDetail(prev => {
-        const next = {
-          ...prev,
-          users: (prev.users || []).map(u => (u.id === userId ? { ...u, ...data.user } : u)),
-        }
-        onCacheDetail(orgId, next)
-        return next
-      })
-      toast({ message: AUTH_BILLING.orgAccessSaved, type: 'success' })
-    } catch (err) {
-      toast({ message: err.message || AUTH_ERRORS.forbidden, type: 'error' })
-      load()
-    } finally {
-      setGrantSavingId(null)
     }
   }
 
@@ -243,9 +238,6 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
   const accessRequest = organization.accessRequest || null
   const billingRequest = organization.billingRequest || null
   const trialExpired = Boolean(organization.trialExpired)
-  const panelAvailable = Boolean(
-    detail.panelAvailable ?? (subscription?.planId && isEnterprisePlan(subscription.planId)),
-  )
   const contactName = accessRequest?.name || ''
   const contactEmail = accessRequest?.email || ''
   const contactWebsite = accessRequest?.website || ''
@@ -314,7 +306,7 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
           </div>
           <p className="text-xs text-ink-400">
             {AUTH_BILLING.orgJoined} {formatDate(organization.createdAt)}
-            {subscription?.planName ? ` · ${subscription.planName}` : ''}
+            {subscription?.planId ? ` · ${planDisplayName(subscription.planId)}` : ''}
           </p>
         </div>
 
@@ -405,7 +397,11 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
               <dd className="font-medium text-ink-800">
                 {billingRequest.type === 'cancel'
                   ? AUTH_BILLING.billingRequestCancel
-                  : AUTH_BILLING.billingRequestChange(billingRequest.targetPlanName)}
+                  : AUTH_BILLING.billingRequestChange(
+                    billingRequest.targetPlanId
+                      ? planDisplayName(billingRequest.targetPlanId)
+                      : billingRequest.targetPlanName,
+                  )}
               </dd>
             </div>
             {(billingRequest.requestedBy?.name || billingRequest.requestedBy?.email) && (
@@ -439,20 +435,21 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
 
       <div className="card p-4 mb-6">
         <h4 className="text-sm font-semibold text-ink-800 mb-1">{AUTH_BILLING.orgTeam}</h4>
-        {!panelAvailable && (
-          <p className="text-xs text-ink-400 mb-3">{AUTH_BILLING.orgTeamPanelHint}</p>
-        )}
         {users.length === 0 ? (
           <p className="text-sm text-ink-400">{AUTH_BILLING.orgTeamEmpty}</p>
         ) : (
           <div className="overflow-x-auto -mx-1">
-            <table className="w-full text-sm min-w-[480px]">
+            <table className="w-full text-sm min-w-[360px] table-fixed">
+              <colgroup>
+                <col className="w-auto" />
+                <col className="w-28" />
+                <col className="w-32" />
+              </colgroup>
               <thead>
                 <tr className="border-b border-ink-100 text-left">
                   <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgContact}</th>
                   <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgRole}</th>
-                  <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgAccess}</th>
-                  <th className="px-1 py-2 text-xs font-semibold text-ink-500 text-right">{AUTH_BILLING.orgJoined}</th>
+                  <th className="px-1 py-2 text-xs font-semibold text-ink-500">{AUTH_BILLING.orgJoined}</th>
                 </tr>
               </thead>
               <tbody>
@@ -464,31 +461,8 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
                         {member.email}
                       </a>
                     </td>
-                    <td className="px-1 py-2.5 text-ink-600">{roleLabel(member.role)}</td>
-                    <td className="px-1 py-2.5">
-                      {accessPending ? (
-                        <span className="text-ink-600">{productGrantLabel(member.productGrant)}</span>
-                      ) : (
-                        <div className="flex flex-col gap-1.5 min-w-[9rem]">
-                          <span className="text-ink-700 text-sm">{AUTH_BILLING.orgAccessBuilder}</span>
-                          <label className={`inline-flex items-center gap-2 text-sm ${
-                            panelAvailable ? 'text-ink-600' : 'text-ink-400'
-                          }`}>
-                            <input
-                              type="checkbox"
-                              className="rounded border-ink-300"
-                              checked={grantIncludesPanel(member.productGrant)}
-                              disabled={grantSavingId === member.id || !panelAvailable}
-                              onChange={(e) => {
-                                saveUserAccess(member.id, e.target.checked ? 'both' : 'builder')
-                              }}
-                            />
-                            {AUTH_BILLING.orgAccessPanelAddOn}
-                          </label>
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-1 py-2.5 text-ink-500 text-right text-xs">
+                    <td className="px-1 py-2.5 text-ink-600 whitespace-nowrap">{roleLabel(member.role)}</td>
+                    <td className="px-1 py-2.5 text-ink-500 text-xs whitespace-nowrap">
                       {member.createdAt ? formatDate(member.createdAt) : '—'}
                     </td>
                   </tr>
@@ -540,8 +514,29 @@ function OrgDetail({ orgId, cachedDetail, onCacheDetail, onOrgListPatch, onBack,
               </span>
             </label>
           )}
+          {planId === 'enterprise' && (
+            <div className="border-t border-ink-100 pt-3 space-y-2.5">
+              <p className="text-xs font-semibold text-ink-700">Agency entitlements</p>
+              <EntitlementCheckbox
+                label={AUTH_BILLING.orgEntitlementPanelIncluded}
+                checked={panelIncluded}
+                disabled={saving}
+                onChange={setPanelIncluded}
+              />
+              <EntitlementCheckbox
+                label={AUTH_BILLING.orgEntitlementCustomAutoExport}
+                checked={customAutoExportIncluded}
+                disabled={saving}
+                onChange={setCustomAutoExportIncluded}
+              />
+            </div>
+          )}
           <p className="text-xs text-ink-400">
-            Current: {subscription.planName} · {formatMoney(subscription.priceCents)} · renews {formatDate(subscription.currentPeriodEnd)}
+            Current: {planDisplayName(subscription.planId)}
+            {' · '}
+            {formatCatalogPriceLine(planBillingPresentation(subscription.planId)?.price)}
+            {' · renews '}
+            {formatDate(subscription.currentPeriodEnd)}
           </p>
           <button type="button" onClick={saveSubscription} disabled={saving} className="btn-primary text-sm px-4">
             {saving ? 'Saving…' : 'Save subscription'}
@@ -944,7 +939,9 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                               <div className="min-w-0">
                                 <p className="font-semibold text-ink-800 truncate">{org.name}</p>
                                 <p className="text-xs text-ink-500 mt-1">
-                                  {org.accessRequest?.email || org.subscription?.planName || '—'}
+                                  {org.accessRequest?.email
+                                    || (org.subscription?.planId && planDisplayName(org.subscription.planId))
+                                    || '—'}
                                   {' · '}
                                   {org.userCount} users
                                 </p>
@@ -988,7 +985,11 @@ export function PlatformConsole({ session, onLogout, onSessionUpdate }) {
                                 <td className="px-4 py-3 text-ink-600">
                                   {org.accessRequest?.email || '—'}
                                 </td>
-                                <td className="px-4 py-3 text-ink-600">{org.subscription?.planName ?? '—'}</td>
+                                <td className="px-4 py-3 text-ink-600">
+                                  {org.subscription?.planId
+                                    ? planDisplayName(org.subscription.planId)
+                                    : '—'}
+                                </td>
                                 <td className="px-4 py-3">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     {org.accessStatus === 'pending'

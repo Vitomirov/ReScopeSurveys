@@ -99,7 +99,7 @@ Replace `rescopesurveys.com` with your own domain in DNS and `/etc/caddy/Caddyfi
 3. API resolves `publicPath` → survey record (globally unique slug).
 4. Only **live** surveys with an **active** subscription are served.
 
-Enterprise orgs with a verified custom domain get URLs on their own host. Logic lives in `shared/surveyUrl.js` and `server/src/lib/platform/orgSettings.js`.
+Enterprise orgs with a verified custom domain get URLs on their own host. Logic lives in `shared/urls/surveyUrl.js` and `server/src/lib/platform/orgSettings.js`.
 
 ---
 
@@ -139,12 +139,13 @@ Production Docker images are always built with `VITE_USE_API=true`.
 
 Code imported by both frontend (`@shared/`) and backend:
 
-| Module | Purpose |
-|--------|---------|
-| `surveyUrl.js` | Public path slugs, white-label URL building, hostname parsing |
-| `planFeatures.js` / `planCatalog.js` | Subscription feature matrix |
-| `matrixAnswer.js` | Matrix answer normalization |
-| `brandTheme.js`, `domainVerification.js` | Branding and DNS verification helpers |
+| Area | Purpose |
+|------|---------|
+| `urls/` | Public path slugs, white-label URLs, marketing vs app hosts |
+| `billing/` | Plan catalog, feature gates, trial/subscription helpers |
+| `survey/` | Matrix answer normalization, question config defaults |
+| `branding/` | Brand kit, embed CSP, custom-domain DNS verification |
+| `panel/`, `exports/`, `csv/`, `surveyImport/` | Panel redirects, export/email, CSV, import |
 
 Keeping URL and plan logic shared prevents client/server drift.
 
@@ -245,7 +246,7 @@ A same-second pile of TCP connections can still exhaust the API container’s me
 
 ## 7. Subscription plans
 
-Defined in `shared/planCatalog.js` and enforced in `shared/planFeatures.js`.
+Defined in `shared/billing/planCatalog.js` and enforced in `shared/billing/planFeatures.js`.
 
 | Plan | Surveys | Seats | Key features |
 |------|---------|-------|--------------|

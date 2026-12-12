@@ -3,7 +3,7 @@ import {
   Plus, Search, MoreVertical, Settings,
   Copy, Trash2, ExternalLink, ChevronUp, ChevronDown,
   Layers, BarChart3, Clock, CheckCircle2, XCircle,
-  PlayCircle, PauseCircle, Edit3, Eye,
+  PlayCircle, PauseCircle, Edit3, Eye, Mail, Loader2,
 } from 'lucide-react'
 import {
   loadLibrary, deleteSurvey, duplicateSurvey, buildClonedSurvey,
@@ -23,6 +23,7 @@ import {
 } from '@/utils/data/platformStore'
 import { countResponsesForSurveys } from '@/utils/data/responseStore'
 import { resolveClientName, resolveTopicName, resolveSurveyTypeName } from '@/utils/platform/platformResolve'
+import { emailSinceLastExport, emailExportResultMessage } from '@/api/survey/exports'
 import { InlineLoader, useToast } from '@/components/ui'
 import { AppContentShell } from '@/components/shared/layout/AppContentShell.jsx'
 import { AppWorkspaceColumns } from '@/components/shared/layout/AppWorkspaceColumns.jsx'
@@ -71,38 +72,73 @@ function SortIcon({ field, sort }) {
     : <ChevronDown size={12} className="text-brand-500" />
 }
 
-function ResponsesCount({ total, complete, newCount, compact, onOpenNew }) {
+function ResponsesCount({
+  total,
+  complete,
+  newCount,
+  compact,
+  onOpenNew,
+  canEmailExport,
+  emailing,
+  onEmailExport,
+}) {
   if (!(total > 0) && !(newCount > 0)) {
     return <span className="text-xs text-ink-300">No data</span>
   }
 
   if (newCount > 0) {
-    if (compact) {
-      return (
+    const showMail = Boolean(canEmailExport && onEmailExport)
+    const iconSize = compact ? 13 : 14
+    return (
+      <div
+        className={`inline-flex items-stretch rounded-lg border border-brand-200 bg-brand-50 overflow-hidden ${compact ? 'text-xs' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
-          className="inline-flex items-center gap-1.5 bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 text-xs text-ink-500 hover:bg-brand-100/80 focus-ring"
+          onClick={() => onOpenNew?.()}
+          title="Open export"
+          className={`px-2 py-1 hover:bg-brand-100/80 focus-ring ${
+            compact
+              ? 'inline-flex items-center gap-1.5 text-ink-500'
+              : 'inline-flex flex-col items-start'
+          }`}
         >
-          {total > 0 && (
+          {compact ? (
             <>
-              <strong className="text-ink-700">{total}</strong>
-              <span>responses ·</span>
+              {total > 0 && (
+                <>
+                  <strong className="text-ink-700">{total}</strong>
+                  <span>responses ·</span>
+                </>
+              )}
+              <span className="text-brand-700 font-semibold">{newCount} New</span>
+            </>
+          ) : (
+            <>
+              <span className="text-sm font-bold text-ink-700">{total}</span>
+              <span className="text-xs text-brand-700 font-semibold">{newCount} New</span>
             </>
           )}
-          <span className="text-brand-700 font-semibold">{newCount} New</span>
         </button>
-      )
-    }
-    return (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onOpenNew?.() }}
-        className="inline-flex flex-col items-start bg-brand-50 border border-brand-200 rounded-lg px-2 py-1 hover:bg-brand-100/80 focus-ring"
-      >
-        <span className="text-sm font-bold text-ink-700">{total}</span>
-        <span className="text-xs text-brand-700 font-semibold">{newCount} New</span>
-      </button>
+        {showMail && (
+          <button
+            type="button"
+            disabled={emailing}
+            onClick={() => onEmailExport()}
+            title="Email new responses since last export"
+            aria-label="Email new responses"
+            className={`inline-flex items-center justify-center border-l border-brand-200 text-brand-700 hover:bg-brand-100/80 disabled:opacity-50 focus-ring ${
+              compact ? 'px-2' : 'px-2.5'
+            }`}
+          >
+            {emailing
+              ? <Loader2 size={iconSize} className="animate-spin" />
+              : <Mail size={iconSize} strokeWidth={2} />
+            }
+          </button>
+        )}
+      </div>
     )
   }
 
@@ -274,6 +310,7 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
   const [deleteId, setDeleteId]     = useState(null)
   const [showImport, setShowImport]   = useState(false)
   const [canImport, setCanImport]   = useState(false)
+  const [emailingSurveyId, setEmailingSurveyId] = useState(null)
   const migrateAttemptedRef = useRef(false)
 
   const refresh = useCallback(async ({ allowMigrate = false } = {}) => {
@@ -439,18 +476,22 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
     setSort(s => s.field === field ? { field, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { field, dir: 'asc' })
 
   const tableColumns = useMemo(() => {
+    /** Below lg, hide metadata columns so md widths do not stack headers. */
+    const lgOnly = 'hidden lg:table-cell'
     const cols = [
-      { field: 'code',      label: 'Code',         w: 'w-28' },
-      { field: 'title',     label: 'Survey',       w: 'flex-1' },
-      { field: 'status',    label: 'Status',       w: 'w-24' },
-      { field: 'client',    label: 'Client',       w: 'w-24' },
-      { field: null,        label: 'Topic / Type', w: 'w-36' },
+      { field: 'code',      label: 'Code',         w: 'w-20 lg:w-24' },
+      { field: 'title',     label: 'Survey',       w: 'min-w-0 w-[38%] lg:w-[26%]' },
+      { field: 'status',    label: 'Status',       w: 'w-[6.5rem] lg:w-28' },
+      { field: 'client',    label: 'Client',       w: 'lg:w-[10%]', tdClass: lgOnly },
+      { field: null,        label: 'Topic / Type', w: 'lg:w-[10%]', tdClass: lgOnly },
     ]
-    if (isAdmin) cols.push({ field: 'owner', label: 'Created by', w: 'w-30' })
+    if (isAdmin) {
+      cols.push({ field: 'owner', label: 'Created by', w: 'lg:w-32', tdClass: lgOnly })
+    }
     cols.push(
-      { field: 'responses', label: 'Responses',    w: 'w-28' },
-      { field: 'updatedAt', label: 'Modified',     w: 'w-28' },
-      { field: null,        label: '',              w: 'w-10' },
+      { field: 'responses', label: 'Responses',    w: 'w-[7.5rem] lg:w-32' },
+      { field: 'updatedAt', label: 'Modified',     w: 'w-[6.5rem] lg:w-28' },
+      { field: null,        label: '',              w: 'w-12 shrink-0', menu: true },
     )
     return cols
   }, [isAdmin])
@@ -460,6 +501,27 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
   const handleOpenSurvey    = (entry) => onOpenSurvey(entry.id || entry.survey?.id)
   const handlePreviewSurvey = (entry) => onPreviewSurvey(entry.id || entry.survey?.id)
   const handleOpenExport    = (entry) => onOpenSurvey(entry.id || entry.survey?.id, { export: true })
+
+  const handleEmailExport = useCallback(async (entry) => {
+    const surveyId = entry.id || entry.survey?.id
+    if (!useApi || !surveyId) return
+    setEmailingSurveyId(surveyId)
+    try {
+      const result = await emailSinceLastExport(surveyId)
+      toast({ message: emailExportResultMessage(result), type: 'success' })
+      await refresh()
+    } catch (err) {
+      toast({ message: err.message || 'Could not email export', type: 'error' })
+    } finally {
+      setEmailingSurveyId(null)
+    }
+  }, [toast, refresh])
+
+  const emailChipProps = useCallback((entry, surveyId) => ({
+    canEmailExport: useApi && entry.canEmailExport,
+    emailing: emailingSurveyId === surveyId,
+    onEmailExport: () => handleEmailExport(entry),
+  }), [emailingSurveyId, handleEmailExport])
 
   const handleDuplicate = async (id) => {
     if (!useApi) {
@@ -784,6 +846,7 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                               newCount={newCount}
                               compact
                               onOpenNew={() => handleOpenExport(entry)}
+                              {...emailChipProps(entry, sv.id)}
                             />
                             <span className="flex items-center gap-1">
                               <Clock size={11} className="text-ink-300" />
@@ -807,17 +870,17 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
             </div>
 
             {/* Desktop table */}
-            <div className="hidden md:block card overflow-x-auto">
-            <table className="w-full text-sm min-w-[720px]">
+            <div className="hidden md:block card overflow-x-hidden">
+            <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="border-b border-ink-100 bg-ink-50/60">
                   {tableColumns.map((col, i) => (
                     <th
                       key={i}
                       onClick={col.field ? () => toggleSort(col.field) : undefined}
-                      className={`px-4 py-2.5 text-left text-xs font-semibold text-ink-500 uppercase tracking-wider ${col.w} ${col.field ? 'cursor-pointer hover:text-ink-700 select-none' : ''}`}
+                      className={`px-3 py-2.5 text-left text-xs font-semibold text-ink-500 uppercase tracking-wider whitespace-nowrap ${col.w} ${col.tdClass || ''} ${col.menu ? 'pr-2' : ''} ${col.field ? 'cursor-pointer hover:text-ink-700 select-none' : ''}`}
                     >
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-1 min-w-0">
                         {col.label}
                         {col.field && <SortIcon field={col.field} sort={sort} />}
                       </span>
@@ -848,19 +911,19 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                       onClick={() => handleOpenSurvey(entry)}
                     >
                       {/* Code */}
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <span className="text-xs font-mono font-semibold text-ink-500 bg-ink-100 px-1.5 py-0.5 rounded">
                           {sv.surveyCode || '—'}
                         </span>
                       </td>
 
                       {/* Title + internal name */}
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-ink-800 truncate max-w-xs">
+                      <td className="px-3 py-3 min-w-0">
+                        <p className="font-semibold text-ink-800 truncate">
                           {sv.title || DEFAULT_SURVEY_TITLE}
                         </p>
                         {sv.internalName && (
-                          <p className="text-xs text-ink-400 truncate max-w-xs mt-0.5">
+                          <p className="text-xs text-ink-400 truncate mt-0.5">
                             {sv.internalName}
                           </p>
                         )}
@@ -868,23 +931,25 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                       </td>
 
                       {/* Status */}
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3">
                         <StatusBadge statusId={sv.status || 'draft'} />
                       </td>
 
                       {/* Client */}
-                      <td className="px-4 py-3 text-xs text-ink-600">
-                        {displayClient(sv) || <span className="text-ink-300">—</span>}
+                      <td className="hidden lg:table-cell px-3 py-3 text-xs text-ink-600 min-w-0">
+                        <span className="block truncate">
+                          {displayClient(sv) || <span className="text-ink-300">—</span>}
+                        </span>
                       </td>
 
                       {/* Topic + Type */}
-                      <td className="px-4 py-3">
-                        <div className="space-y-0.5">
+                      <td className="hidden lg:table-cell px-3 py-3 min-w-0">
+                        <div className="space-y-0.5 min-w-0">
                           {displayTopic(sv) && (
-                            <p className="text-xs text-ink-600">{displayTopic(sv)}</p>
+                            <p className="text-xs text-ink-600 truncate">{displayTopic(sv)}</p>
                           )}
                           {displayType(sv) && (
-                            <span className="text-xs font-medium text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded">
+                            <span className="text-xs font-medium text-brand-600 bg-brand-50 px-1.5 py-0.5 rounded inline-block max-w-full truncate">
                               {displayType(sv)}
                             </span>
                           )}
@@ -895,23 +960,26 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                       </td>
 
                       {isAdmin && (
-                        <td className="px-4 py-3 text-xs text-ink-600">
-                          {entry.ownerName || <span className="text-ink-300">—</span>}
+                        <td className="hidden lg:table-cell px-3 py-3 text-xs text-ink-600 min-w-0">
+                          <span className="block truncate">
+                            {entry.ownerName || <span className="text-ink-300">—</span>}
+                          </span>
                         </td>
                       )}
 
                       {/* Responses */}
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3 min-w-0">
                         <ResponsesCount
                           total={rc.total}
                           complete={rc.complete}
                           newCount={newCount}
                           onOpenNew={() => handleOpenExport(entry)}
+                          {...emailChipProps(entry, sv.id)}
                         />
                       </td>
 
                       {/* Modified */}
-                      <td className="px-4 py-3 text-xs text-ink-500">
+                      <td className="px-3 py-3 text-xs text-ink-500 whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <Clock size={11} className="text-ink-300" />
                           {fmtDate(sv.updatedAt)}
@@ -919,13 +987,18 @@ export function Dashboard({ onOpenSurvey, onNewSurvey, onPreviewSurvey, session,
                       </td>
 
                       {/* Menu */}
-                      <td className="px-2 py-3" onClick={e => e.stopPropagation()}>
+                      <td
+                        className="w-12 pr-2 py-2 text-right align-middle"
+                        onClick={e => e.stopPropagation()}
+                      >
+                        <div className="inline-flex justify-end">
                         <SurveyMenu
                           onOpen={() => handleOpenSurvey(entry)}
                           onPreview={() => handlePreviewSurvey(entry)}
                           onDuplicate={() => handleDuplicate(sv.id)}
                           onDelete={() => setDeleteId(sv.id)}
                         />
+                        </div>
                       </td>
                     </tr>
                   )

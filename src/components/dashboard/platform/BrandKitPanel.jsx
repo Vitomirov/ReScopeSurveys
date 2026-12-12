@@ -4,12 +4,13 @@ import { useApi } from '@/config/api'
 import { fetchBrandKit, patchBrandKit } from '@/api/platform/billing'
 import { InlineLoader, useToast } from '@/components/ui'
 import { cloneDefaultBrandTheme } from '@/constants/ui/branding'
+import { proAndAgencyPlanLabel } from '@shared/billing/planCatalog.js'
 import {
   APPROVED_FONTS,
   BORDER_RADIUS_OPTIONS,
   BUTTON_VARIANTS,
   validateBrandTheme,
-} from '@shared/brandTheme.js'
+} from '@shared/branding/brandTheme.js'
 import { BrandThemePreview } from '@/components/shared/branding/BrandThemePreview.jsx'
 
 const COLOR_FIELDS = [
@@ -114,7 +115,7 @@ export function BrandKitPanel({ onClose, embedded = false }) {
       <div className={embedded ? '' : 'p-6'}>
         {!embedded && <h2 className="text-lg font-bold text-ink-800 mb-2">Brand Kit</h2>}
         <p className="text-sm text-ink-500 mb-4">
-          Custom logos, colors, and fonts are available on Professional and Enterprise plans.
+          {`Custom logos, colors, and fonts are available on ${proAndAgencyPlanLabel()} plans.`}
         </p>
         {!embedded && onClose && (
           <button type="button" onClick={onClose} className="btn-ghost">Close</button>
@@ -226,7 +227,7 @@ export function BrandKitPanel({ onClose, embedded = false }) {
         </div>
 
         <p className="text-xs text-ink-400 mt-3">
-          Professional and Enterprise plans hide the platform footer on public surveys by default.
+          {`${proAndAgencyPlanLabel()} plans hide the platform footer on public surveys by default.`}
         </p>
 
         {planFeatures.embed && (

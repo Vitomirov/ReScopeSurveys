@@ -105,6 +105,10 @@ const settingsSchema = z.object({
   closedMessage: z.string().optional(),
   redirectTitle: z.string().optional(),
   redirectMessage: z.string().optional(),
+  completeRedirectUrl: z.string().optional().describe('HTTP(S) URL after complete; invitation query params appended'),
+  terminateRedirectUrl: z.string().optional().describe('HTTP(S) URL after screen-out; invitation query params appended'),
+  quotaFullRedirectUrl: z.string().optional().describe('HTTP(S) URL when max completes reached'),
+  maxCompletes: z.number().int().positive().optional().describe('Cap complete responses; 0/omit = off'),
 }).optional().describe('Survey settings (back button, fingerprint, progress, force-stay, screen copy)')
 
 const itemSchema = z.object({
@@ -207,7 +211,7 @@ Structure tips:
 Screener defaults when the brief is a screener:
 - onePerPage: true, disableBackButton: true, fingerprinting: { enabled: true }, showProgressBar: true
 - Leave navigationLockAllPages / navigationLockSeconds blank unless the brief requires force-stay.
-Also available: completeTitle, terminateTitle, terminateMessage, closedTitle, closedMessage, redirectTitle, redirectMessage; showCoverPage / startButtonText on the survey.
+Also available: completeTitle, terminateTitle, terminateMessage, closedTitle, closedMessage, redirectTitle, redirectMessage, completeRedirectUrl, terminateRedirectUrl; showCoverPage / startButtonText on the survey.
 
 Returns surveyId, status pending_review, builderUrl, warnings.`
 

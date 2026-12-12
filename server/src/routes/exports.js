@@ -1,13 +1,19 @@
 /**
  * Survey CSV export events — the baseline for "new responses since last export".
  * Recording an export resets the new-count for that survey (full reset even
- * when the CSV was filtered).
+ * when the CSV was filtered). Email runner freezes a window for download links.
  */
 import { findAccessibleSurvey } from '../lib/auth/surveyAccess.js'
 import {
   lastExportAtForSurvey,
   recordSurveyExport,
 } from '../lib/notifications/responseNotifications.js'
+import { runManualEmailExport } from '../lib/exports/runEmailExport.js'
+import { cancelAutoExportDispatch } from '../lib/exports/autoExportDispatch.js'
+import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
+import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
+import { loadOrgEntitlementContext } from '../lib/billing/orgEntitlements.js'
+import { csvFilename } from '../../../shared/csv/csvFilename.js'
 
 function serializeExport(row) {
   if (!row) return { timestamp: null }
@@ -19,6 +25,18 @@ function serializeExport(row) {
 }
 
 export async function registerExportRoutes(app) {
+  app.get('/api/surveys/exports/capabilities', async (request) => {
+    const orgId = request.organizationId
+    const [gate, ctx] = await Promise.all([
+      assertEmailExportAllowed(app.prisma, orgId),
+      loadOrgEntitlementContext(app.prisma, orgId, { provision: false }),
+    ])
+    return {
+      emailExport: gate.ok,
+      customAutoExport: Boolean(gate.ok && ctx.ok && ctx.customAutoExportAllowed),
+    }
+  })
+
   app.get('/api/surveys/:id/exports/last', async (request, reply) => {
     const survey = await findAccessibleSurvey(
       app.prisma, request, request.params.id, reply, { id: true },
@@ -52,7 +70,97 @@ export async function registerExportRoutes(app) {
       filters: filters ?? null,
     })
 
+    await cancelAutoExportDispatch(app, survey.id)
     app.cache.invalidateSurvey(survey.id, request.organizationId)
     return reply.code(201).send(serializeExport(row))
+  })
+
+  app.post('/api/surveys/:id/exports/email', async (request, reply) => {
+    const survey = await findAccessibleSurvey(
+      app.prisma, request, request.params.id, reply,
+      { id: true, organizationId: true, createdById: true, survey: true },
+    )
+    if (!survey) return
+
+    const orgId = survey.organizationId ?? request.organizationId
+    const gate = await assertEmailExportAllowed(app.prisma, orgId)
+    if (!gate.ok) {
+      return reply.code(403).send({ error: gate.error, code: gate.code })
+    }
+
+    const {
+      statuses,
+      dateFrom,
+      dateTo,
+      sinceLastExport,
+      allTime,
+    } = request.body ?? {}
+    try {
+      const result = await runManualEmailExport(app, {
+        survey,
+        organizationId: survey.organizationId ?? request.organizationId,
+        caller: {
+          id: request.auth.userId,
+          email: request.auth.user?.email,
+          name: request.auth.user?.name,
+        },
+        statuses,
+        dateFrom,
+        dateTo,
+        sinceLastExport,
+        allTime,
+      })
+      return reply.code(200).send(result)
+    } catch (err) {
+      const status = err.statusCode || 500
+      if (status < 500) {
+        return reply.code(status).send({ error: err.message || 'Export email failed' })
+      }
+      throw err
+    }
+  })
+
+  app.get('/api/surveys/:id/exports/:exportId/download', async (request, reply) => {
+    const survey = await findAccessibleSurvey(
+      app.prisma, request, request.params.id, reply,
+      { id: true, organizationId: true, survey: true, items: true },
+    )
+    if (!survey) return
+
+    // Any staff who can access the survey may download the frozen CSV.
+    const exportRow = await app.prisma.surveyExport.findFirst({
+      where: {
+        id: request.params.exportId,
+        surveyId: survey.id,
+        organizationId: request.organizationId,
+      },
+    })
+    if (!exportRow) {
+      return reply.code(404).send({ error: 'Export not found' })
+    }
+
+    const filters = exportRow.filters && typeof exportRow.filters === 'object'
+      ? exportRow.filters
+      : {}
+    const windowFrom = filters.windowFrom || null
+    const windowTo = filters.windowTo || exportRow.exportedAt.toISOString()
+    const statuses = Array.isArray(filters.statuses) && filters.statuses.length
+      ? filters.statuses
+      : null
+
+    const filename = csvFilename(survey.survey?.title, exportRow.exportedAt)
+    const stream = createSurveyCsvStream(app.prisma, {
+      organizationId: survey.organizationId ?? request.organizationId,
+      surveyId: survey.id,
+      surveyItems: survey.items,
+      survey: survey.survey,
+      windowFrom,
+      windowTo,
+      statuses,
+    })
+
+    reply.header('Content-Type', 'text/csv; charset=utf-8')
+    reply.header('Content-Disposition', `attachment; filename="${filename}"`)
+    return reply.send(stream)
   })
 }

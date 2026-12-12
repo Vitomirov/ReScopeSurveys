@@ -1,3 +1,7 @@
+import { planDisplayName } from '@shared/billing/planCatalog.js'
+
+const AGENCY_PLAN = planDisplayName('enterprise')
+
 /** Auth UI copy — preserves existing casing per surface (heading vs button vs link). */
 
 export const AUTH_COPY = {
@@ -33,7 +37,7 @@ export const AUTH_VALIDATION = {
   websiteRequired:     'Please enter your organization website.',
   nameRequired:        'Please enter your full name.',
   credentialsRequired: 'Please enter an email and password.',
-  /** Prefer validatePassword() from @shared/passwordPolicy.js for live checks. */
+  /** Prefer validatePassword() from @shared/auth/passwordPolicy.js for live checks. */
   passwordMinLength:   'Password must be at least 12 characters.',
   passwordsMismatch:   'Passwords do not match.',
   loginRequired:       'Please enter both email and password.',
@@ -115,7 +119,7 @@ export const AUTH_TEAM = {
   passwordSelfService: 'Members change their own password from My account, or use “Forgot password?” on the sign-in page.',
   accessBuilder:       'Builder',
   accessPanelAddOn:    'Include panel',
-  accessPanelHint:     'Panel requires the Enterprise plan on this organization.',
+  accessPanelHint:     `Panel requires the ${AGENCY_PLAN} plan and platform-enabled panel access.`,
 }
 
 export const AUTH_PROFILE = {
@@ -233,7 +237,9 @@ export const AUTH_BILLING = {
   orgRenews:           'Renews / trial ends',
   orgTeam:             'Team',
   orgTeamEmpty:        'No users in this organization.',
-  orgTeamPanelHint:    'Panel requires Enterprise. Upgrade the subscription first.',
+  orgTeamPanelHint:    `Panel requires ${AGENCY_PLAN} and “Panel included” under Agency entitlements.`,
+  orgEntitlementPanelIncluded: 'Panel included',
+  orgEntitlementCustomAutoExport: 'Custom automated export included',
   orgRole:             'Role',
   orgAccess:           'Access',
   orgAccessBuilder:    'Builder',

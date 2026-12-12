@@ -3,8 +3,8 @@
  * Re-exports plan definitions from shared catalog, plus helpers to serialize
  * subscription and invoice rows for API responses.
  */
-import { maxSurveys } from '../../../../shared/planFeatures.js'
-import { PLAN_CATALOG } from '../../../../shared/planCatalog.js'
+import { maxSurveys } from '../../../../shared/billing/planFeatures.js'
+import { PLAN_CATALOG } from '../../../../shared/billing/planCatalog.js'
 
 /** Subscription plan catalog — amounts in cents (USD). */
 export const PLANS = Object.fromEntries(

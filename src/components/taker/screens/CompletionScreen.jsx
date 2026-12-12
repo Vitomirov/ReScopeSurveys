@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { DEFAULT_SCREEN_MESSAGES } from '@/constants/survey/surveyDefaults'
 
-export function CompletionScreen({ settings }) {
+export function CompletionScreen({ settings, panelRedirectUrl = null, isPublic = false }) {
   const title = settings?.completeTitle || DEFAULT_SCREEN_MESSAGES.completeTitle
 
   return (
@@ -12,6 +12,12 @@ export function CompletionScreen({ settings }) {
           <Check size={36} className="text-emerald-500 hidden sm:block" />
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-ink-800 mb-3">{title}</h2>
+        {panelRedirectUrl && !isPublic && (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-left mt-4">
+            <p className="text-xs text-amber-800 font-medium mb-1">Preview — would redirect to:</p>
+            <p className="text-xs font-mono text-amber-900 break-all">{panelRedirectUrl}</p>
+          </div>
+        )}
       </div>
     </div>
   )

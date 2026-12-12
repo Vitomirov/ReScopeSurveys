@@ -126,7 +126,7 @@ survey-builder/
 │   │   ├── routes/         REST handlers (auth, surveys, public, dashboard, …)
 │   │   └── lib/            Authz, seed, billing, survey public paths, normalization
 │   └── prisma/             Schema and migrations
-├── shared/                 Cross-package utilities (surveyUrl, matrixAnswer)
+├── shared/                 Cross-tier modules (urls/, billing/, branding/, exports/, …)
 ├── scripts/                Dev, deploy, load, check, and tests (unit + integration)
 ├── docker/                 nginx config for the web container + host Caddyfile template
 ├── k6/                     Load test script + Docker stats sidecar
@@ -274,7 +274,7 @@ Responses are upserted by client-provided ID into the `responses` table:
 
 - `status`: `complete` | `terminated` | `partial` | `dnc`
 - `payload` JSONB: `{ responses, companions, terminatedBy, fingerprint, pageReached, answerSchemaVersion }`
-- Matrix answers normalized server-side via `shared/matrixAnswer.js`
+- Matrix answers normalized server-side via `shared/survey/matrixAnswer.js`
 
 Public writes go through `POST /api/public/surveys/:id/responses` (no auth, live surveys only).
 
@@ -329,13 +329,16 @@ Indexes on `organizationId`, `surveyId`, and common query patterns (dashboard li
 `shared/` is imported by both frontend (`@shared/`) and backend (relative path):
 
 
-| Module            | Purpose                                                                  |
-| ----------------- | ------------------------------------------------------------------------ |
-| `surveyUrl.js`    | Public path slug generation, white-label URL building, hostname parsing  |
-| `matrixAnswer.js` | Matrix answer shape normalization (`{ [rowId]: columnId | columnId[] }`) |
+| Area | Purpose |
+|------|---------|
+| `urls/` | Public paths, marketing vs app hosts |
+| `billing/` | Plans, feature gates, subscription helpers |
+| `branding/` | Brand kit, embed, custom-domain DNS |
+| `exports/`, `csv/` | Export settings and CSV formatting |
+| `survey/` | Matrix answers, question config defaults |
+| `panel/`, `surveyImport/`, `auth/` | Panel redirects, import parsers, password policy |
 
-
-Keeping URL and answer logic shared prevents client/server drift.
+Keeping URL and answer logic in `shared/` prevents client/server drift.
 
 ---
 

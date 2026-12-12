@@ -69,11 +69,20 @@ async function applyJob(app, job) {
     })
     surveyItems = row?.items || []
   }
+  let surveySettings = job.surveySettings
+  if (!surveySettings) {
+    const row = await app.prisma.survey.findUnique({
+      where: { id: job.surveyId },
+      select: { survey: true },
+    })
+    surveySettings = row?.survey?.settings
+  }
   return upsertResponse(app, {
     surveyId: job.surveyId,
     organizationId: job.organizationId,
     entry: job.entry,
     surveyItems,
+    surveySettings,
     publicWriter: job.publicWriter,
   })
 }

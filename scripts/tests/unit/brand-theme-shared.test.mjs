@@ -11,7 +11,7 @@ import {
   embedOriginLimit,
   maxSurveys,
   planFeatureSummary,
-} from '../../../shared/planFeatures.js'
+} from '../../../shared/billing/planFeatures.js'
 import {
   validateBrandTheme,
   mergeBrandThemes,
@@ -19,27 +19,28 @@ import {
   meetsContrast,
   stripSurveyBrandingFields,
   DEFAULT_BRAND_THEME,
-} from '../../../shared/brandTheme.js'
+} from '../../../shared/branding/brandTheme.js'
 import {
   buildEmbedUrl,
   buildEmbedSnippet,
   buildFrameAncestorsDirective,
   buildEmbedMessage,
   EMBED_EVENTS,
-} from '../../../shared/embedProtocol.js'
+} from '../../../shared/branding/embedProtocol.js'
 import {
   isDomainVerified,
   resolveVerifiedSurveyDomain,
   normalizeDomainVerification,
-} from '../../../shared/domainVerification.js'
+} from '../../../shared/branding/domainVerification.js'
 import {
   PLAN_CATALOG,
   selfServiceTargetPlanIds,
   listMarketingPricingPlans,
+  planBillingPresentation,
   planPriceDisplay,
   normalizeSignupPlanId,
   signupIntentSummary,
-} from '../../../shared/planCatalog.js'
+} from '../../../shared/billing/planCatalog.js'
 import {
   APP_HOST,
   MARKETING_HOSTS,
@@ -48,7 +49,7 @@ import {
   usesSplitSiteHosts,
   marketingSiteOrigin,
   appSiteOrigin,
-} from '../../../shared/siteHosts.js'
+} from '../../../shared/urls/siteHosts.js'
 
 test('plan feature matrix gates by tier', () => {
   assert.equal(canUseBrandKit('free_trial'), false)
@@ -62,6 +63,8 @@ test('plan feature matrix gates by tier', () => {
   assert.equal(canUseCustomDomain('enterprise'), true)
   assert.equal(planFeatureSummary('enterprise').surveyImport, true)
   assert.equal(planFeatureSummary('starter').surveyImport, false)
+  assert.equal(planFeatureSummary('enterprise').emailExport, true)
+  assert.equal(planFeatureSummary('starter').emailExport, false)
   assert.equal(embedOriginLimit('professional'), 10)
   assert.equal(embedOriginLimit('enterprise'), null)
   assert.equal(maxSurveys('free_trial'), 5)
@@ -85,13 +88,33 @@ test('marketing pricing reads from catalog only', () => {
   const cards = listMarketingPricingPlans()
   assert.equal(cards.length, 3)
   assert.deepEqual(cards.map(c => c.id), ['starter', 'professional', 'enterprise'])
-  assert.equal(planPriceDisplay('starter').amount, '$49')
-  assert.equal(planPriceDisplay('professional').amount, '$149')
-  assert.equal(planPriceDisplay('enterprise').type, 'label')
+  assert.equal(planPriceDisplay('starter').amount, '€149')
+  assert.equal(planPriceDisplay('professional').amount, '€399')
+  assert.equal(planPriceDisplay('enterprise').amount, '€800')
+  assert.equal(cards[2].name, 'Agency')
   assert.equal(normalizeSignupPlanId('bogus'), 'free_trial')
   assert.equal(signupIntentSummary('professional').planId, 'professional')
   assert.equal(cards[0].cta.label, 'Choose Starter')
-  assert.equal(cards[1].cta.label, 'Choose Professional')
+  assert.equal(cards[1].cta.label, 'Choose Pro')
+  assert.equal(cards[2].cta.label, 'Choose Agency')
+  assert.equal(cards[2].cta.planId, 'enterprise')
+  assert.equal(cards[2].cta.ctaId, undefined)
+})
+
+test('planBillingPresentation matches public marketing tiers', () => {
+  const starter = planBillingPresentation('starter')
+  const pro = planBillingPresentation('professional')
+  const agency = planBillingPresentation('enterprise')
+  assert.equal(starter.name, 'Starter')
+  assert.equal(pro.name, 'Pro')
+  assert.equal(agency.name, 'Agency')
+  assert.equal(starter.price.amount, planPriceDisplay('starter').amount)
+  assert.equal(agency.price.amount, '€800')
+  assert.equal(starter.seats, 3)
+  assert.equal(pro.seats, 5)
+  assert.equal(agency.seats, 10)
+  assert.equal(starter.highlights.length, PLAN_CATALOG.starter.highlights.length)
+  assert.ok(agency.pricingNote.includes('8,000'))
 })
 
 test('no paid plan is self-service until checkout exists', () => {

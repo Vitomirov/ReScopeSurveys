@@ -1,12 +1,8 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { AUTH_BILLING } from '@/constants/auth/authCopy'
-import { formatMoney } from '@/utils/format/format'
-
-function formatPlanPrice(priceCents, currency = 'USD') {
-  if (priceCents === 0) return AUTH_BILLING.freePrice
-  return `${formatMoney(priceCents, currency)} / month`
-}
+import { planBillingPresentation } from '@shared/billing/planCatalog.js'
+import { CatalogPlanPrice, formatCatalogPriceLine } from '@/components/shared/billing/CatalogPlanPrice.jsx'
 
 function formatSurveyLimit(maxSurveys) {
   if (maxSurveys == null) return 'Unlimited surveys'
@@ -19,23 +15,28 @@ function gridColsClass(count) {
   return 'md:grid-cols-3'
 }
 
-function PlanCard({ option, currency, changing, onSelect }) {
-  const { plan, warnings } = option
+function PlanCard({ option, changing, onSelect }) {
+  const { planId, warnings } = option
+  const copy = planBillingPresentation(planId)
+  if (!copy) return null
 
   return (
     <div className="flex flex-col h-full rounded-xl border border-ink-100 bg-white p-3 transition-colors">
       <div className="mb-2.5">
-        <h4 className="text-sm font-bold text-ink-800 leading-tight">{plan.name}</h4>
-        <p className="text-sm font-semibold text-brand-700 mt-1 tabular-nums">
-          {formatPlanPrice(plan.priceCents, currency)}
-        </p>
+        <h4 className="text-sm font-bold text-ink-800 leading-tight">{copy.name}</h4>
+        <div className="mt-1">
+          <CatalogPlanPrice price={copy.price} variant="billing" />
+        </div>
+        {copy.pricingNote ? (
+          <p className="text-[10px] text-ink-400 mt-1 leading-snug">{copy.pricingNote}</p>
+        ) : null}
         <p className="text-[11px] text-ink-400 mt-0.5 leading-snug">
-          {plan.seats} seat{plan.seats === 1 ? '' : 's'} · {formatSurveyLimit(plan.maxSurveys)}
+          {copy.seats} seat{copy.seats === 1 ? '' : 's'} · {formatSurveyLimit(copy.maxSurveys)}
         </p>
       </div>
 
       <ul className="space-y-1 mb-3 flex-1">
-        {plan.highlights.map(item => (
+        {copy.highlights.map(item => (
           <li key={item} className="flex items-start gap-1.5 text-[11px] text-ink-600 leading-snug">
             <Check size={11} className="text-brand-600 shrink-0 mt-0.5" />
             <span>{item}</span>
@@ -63,7 +64,7 @@ function PlanCard({ option, currency, changing, onSelect }) {
   )
 }
 
-export function BillingPlanPicker({ plans, currency, changing, onSelectPlan }) {
+export function BillingPlanPicker({ plans, changing, onSelectPlan }) {
   if (!plans?.length) return null
 
   const switchable = plans.filter(p => p.direction !== 'current')
@@ -90,7 +91,6 @@ export function BillingPlanPicker({ plans, currency, changing, onSelectPlan }) {
           >
             <PlanCard
               option={option}
-              currency={currency}
               changing={changing}
               onSelect={onSelectPlan}
             />
@@ -116,15 +116,16 @@ export function BillingRequestConfirmDialog({
   const isCancel = type === 'cancel'
   const title = isCancel ? AUTH_BILLING.confirmCancelTitle : AUTH_BILLING.confirmRequestTitle
   const body = isCancel ? AUTH_BILLING.confirmCancelBody : AUTH_BILLING.confirmRequestBody
+  const confirmCopy = option?.planId ? planBillingPresentation(option.planId) : null
 
   return (
     <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full">
         <h3 className="text-base font-bold text-ink-800 mb-2">{title}</h3>
         <p className="text-sm text-ink-500 mb-4">{body}</p>
-        {!isCancel && option?.plan && (
+        {!isCancel && confirmCopy && (
           <p className="text-sm font-semibold text-ink-700 mb-3">
-            {option.plan.name} ({formatPlanPrice(option.plan.priceCents)})
+            {confirmCopy.name} ({formatCatalogPriceLine(confirmCopy.price)})
           </p>
         )}
         {!isCancel && option?.warnings?.length > 0 && (

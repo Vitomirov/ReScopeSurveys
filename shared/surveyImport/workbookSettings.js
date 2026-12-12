@@ -27,6 +27,10 @@ export const SURVEY_SETTING_KEYS = new Set([
   'closedMessage',
   'redirectTitle',
   'redirectMessage',
+  'completeRedirectUrl',
+  'terminateRedirectUrl',
+  'quotaFullRedirectUrl',
+  'maxCompletes',
 ])
 
 export const DEFAULT_IMPORT_FINGERPRINT_SIGNALS = {

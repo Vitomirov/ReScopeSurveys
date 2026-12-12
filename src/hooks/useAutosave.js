@@ -4,6 +4,7 @@ import { getSurvey, patchSurvey } from '@/api/survey/surveys'
 import { ApiError } from '@/api/client'
 import { useApi } from '@/config/api'
 import { clearNewSurveyDraft } from '@/utils/data/surveyDrafts'
+import { getPanelRedirectSettingsErrors } from '@shared/panel/panelRedirect.js'
 
 const DEFAULT_DELAY_MS = 400
 
@@ -83,6 +84,12 @@ export function useAutosave({
 
     const patch = buildPatch(payload.survey, payload.items, lastSavedRef.current)
     if (!patch.survey && !patch.items) return
+
+    const panelErrors = getPanelRedirectSettingsErrors(payload.survey?.settings)
+    if (Object.keys(panelErrors).length) {
+      setSaveStatus('error')
+      return
+    }
 
     if (!useApi) {
       const entry = upsertSurvey({
