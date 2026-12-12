@@ -9,7 +9,8 @@ import {
   canUseBrandKit,
   mustShowPlatformBranding,
 } from '../../../../shared/billing/planFeatures.js'
-import { readBrandKit } from '../platform/orgSettings.js'
+import { whiteLabelFaviconHref } from '../../../../shared/whiteLabelMeta.js'
+import { readBrandKit, readBrandFavicon } from '../platform/orgSettings.js'
 
 /** Build effective theme and flags for public taker responses. */
 export function buildPublicBrandingPayload(

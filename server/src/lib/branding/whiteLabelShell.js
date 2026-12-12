@@ -7,7 +7,7 @@ import {
   formatWhiteLabelDocumentTitle,
   whiteLabelFaviconHref,
 } from '../../../../shared/whiteLabelMeta.js'
-import { canUseBrandKit } from '../../../../shared/planFeatures.js'
+import { canUseBrandKit } from '../../../../shared/billing/planFeatures.js'
 import { readBrandKit, readBrandFavicon } from '../platform/orgSettings.js'
 import { loadSpaShellHtml } from './spaShell.js'
 

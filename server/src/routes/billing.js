@@ -37,6 +37,7 @@ import {
 } from '../lib/platform/orgSettings.js'
 import { checkDomainVerificationDns } from '../lib/platform/checkDomainVerificationDns.js'
 import { sanitizeOrgBrandKit, sanitizeEmbedOrigins } from '../lib/branding/brandEnforcement.js'
+import { generateSquareFavicon } from '../lib/branding/faviconGenerate.js'
 import { planFeatureSummary } from '../../../shared/billing/planFeatures.js'
 import { normalizeDomainVerification, defaultDomainVerification } from '../../../shared/branding/domainVerification.js'
 import {

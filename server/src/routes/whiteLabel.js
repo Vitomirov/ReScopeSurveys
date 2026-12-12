@@ -22,7 +22,7 @@ import {
   readBrandFavicon,
   readBrandKit,
 } from '../lib/platform/orgSettings.js'
-import { canUseBrandKit } from '../../../shared/planFeatures.js'
+import { canUseBrandKit } from '../../../shared/billing/planFeatures.js'
 import { loadSpaShellHtml } from '../lib/branding/spaShell.js'
 
 const TRANSPARENT_PNG = Buffer.from(
