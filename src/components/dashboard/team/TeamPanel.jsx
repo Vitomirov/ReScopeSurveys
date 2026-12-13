@@ -6,6 +6,7 @@ import { fetchEmployees, fetchEmployeeDetail } from '@/api/platform/admin'
 import { roleLabel } from '@/utils/platform/permissions'
 import { SURVEY_STATUSES } from '@/utils/data/platformStore'
 import { InlineLoader, Modal, useToast } from '@/components/ui'
+import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
 import { formatDate } from '@/utils/format/format'
 
 const fmtDate = (iso) => formatDate(iso, { fallback: AUTH_TEAM.noActivity })
@@ -66,9 +67,7 @@ function EmployeeDetail({ employeeId, onBack }) {
       </button>
 
       <div className="flex items-center gap-3 mb-4">
-        <div className="w-10 h-10 rounded-full bg-brand-100 flex items-center justify-center text-sm font-bold text-brand-600">
-          {(employee.name || employee.username)[0].toUpperCase()}
-        </div>
+        <UserAvatar user={employee} size="md" />
         <div>
           <h3 className="font-semibold text-ink-800">{employee.name}</h3>
           <p className="text-xs text-ink-400">@{employee.username} · {roleLabel(employee.role)}</p>

@@ -32,6 +32,7 @@ import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
 import { InlineLoader, useToast } from '@/components/ui'
+import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
 import { roleLabel } from '@/utils/platform/permissions'
 
 const EMPTY_EXPORT_FILTERS = Object.freeze({
@@ -548,8 +549,7 @@ function AutoExportRecipients({
         {members.map((member) => {
           const hasEmail = userHasExportEmail(member)
           const checked = selected.has(member.id)
-          const displayName = member.name || member.email || 'Team member'
-          const initial = (displayName[0] || '?').toUpperCase()
+          const displayName = member.name || member.username || member.email || 'Team member'
           const inputId = `auto-export-recipient-${member.id}`
           return (
             <li key={member.id}>
@@ -567,9 +567,7 @@ function AutoExportRecipients({
                   disabled={!hasEmail}
                   onChange={() => toggleMember(member.id, hasEmail)}
                 />
-                <span className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center text-xs font-bold text-brand-600 shrink-0">
-                  {initial}
-                </span>
+                <UserAvatar user={member} size="xs" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink-800 truncate">{displayName}</span>
                   <span className="block text-[11px] text-ink-400 truncate">

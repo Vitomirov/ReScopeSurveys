@@ -3,6 +3,7 @@ export function UserAvatar({ user, size = 'md', className = '' }) {
   const label = user?.name || user?.username || '?'
   const initials = label.trim().slice(0, 2).toUpperCase()
   const sizes = {
+    xs: 'w-8 h-8 text-[10px]',
     sm: 'w-9 h-9 text-xs',
     md: 'w-10 h-10 text-xs',
     lg: 'w-16 h-16 text-lg',

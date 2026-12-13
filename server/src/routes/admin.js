@@ -10,6 +10,7 @@ import {
   employeeSummary,
   surveyRowMeta,
 } from '../lib/platform/employeeStats.js'
+import { ORG_MEMBER_LIST_SELECT } from '../lib/platform/orgMemberListSelect.js'
 
 const adminOnly = requireRole(ROLES.ADMIN)
 
@@ -18,13 +19,7 @@ async function loadOrgPerformance(prisma, organizationId) {
     prisma.user.findMany({
       where: { organizationId },
       orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        name: true,
-        role: true,
-      },
+      select: ORG_MEMBER_LIST_SELECT,
     }),
     prisma.survey.findMany({
       where: { organizationId },

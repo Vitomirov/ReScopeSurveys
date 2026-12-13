@@ -67,6 +67,7 @@ export function employeeSummary(user, ownedSurveys, statsMap) {
     username:         user.username || user.email,
     name:             user.name || user.username || user.email,
     role:             user.role,
+    avatarUrl:        user.avatarUrl || null,
     surveys:          surveyStatusCounts(ownedSurveys),
     responses,
     completionRate:   completionRate(responses),

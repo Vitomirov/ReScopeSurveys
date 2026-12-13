@@ -14,6 +14,7 @@ import { createSurveyCsvStream } from '../lib/exports/streamSurveyCsv.js'
 import { assertEmailExportAllowed } from '../lib/exports/assertEmailExport.js'
 import { loadOrgEntitlementContext } from '../lib/billing/orgEntitlements.js'
 import { csvFilename } from '../../../shared/csv/csvFilename.js'
+import { ORG_MEMBER_LIST_SELECT } from '../lib/platform/orgMemberListSelect.js'
 
 function serializeExport(row) {
   if (!row) return { timestamp: null }
@@ -37,7 +38,7 @@ export async function registerExportRoutes(app) {
       members = await app.prisma.user.findMany({
         where: { organizationId: orgId },
         orderBy: { name: 'asc' },
-        select: { id: true, name: true, email: true, role: true },
+        select: ORG_MEMBER_LIST_SELECT,
       })
     }
     return {
