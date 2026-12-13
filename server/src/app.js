@@ -21,6 +21,7 @@ import { registerPasswordResetRoutes } from './routes/passwordReset.js'
 import { registerEmailVerificationRoutes } from './routes/emailVerification.js'
 import { registerDevMailboxRoutes } from './routes/devMailbox.js'
 import { registerPublicRoutes } from './routes/public.js'
+import { registerWhiteLabelRoutes } from './routes/whiteLabel.js'
 import { registerSurveyRoutes } from './routes/surveys.js'
 import { registerExportRoutes } from './routes/exports.js'
 import { registerNotificationRoutes } from './routes/notifications.js'
@@ -102,6 +103,7 @@ export async function buildApp() {
   await registerPasswordResetRoutes(app)
   await registerEmailVerificationRoutes(app)
   await registerPublicRoutes(app)
+  await registerWhiteLabelRoutes(app)
   await registerDashboardRoutes(app)
   await registerNotificationRoutes(app)
   await registerSurveyRoutes(app)

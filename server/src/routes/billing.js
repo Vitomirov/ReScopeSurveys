@@ -31,11 +31,13 @@ import {
   readEffectiveSurveyDomain,
   patchOrgSettings,
   readBrandKit,
+  readBrandFavicon,
   readEmbedAllowedOrigins,
   readDomainVerification,
 } from '../lib/platform/orgSettings.js'
 import { checkDomainVerificationDns } from '../lib/platform/checkDomainVerificationDns.js'
 import { sanitizeOrgBrandKit, sanitizeEmbedOrigins } from '../lib/branding/brandEnforcement.js'
+import { generateSquareFavicon } from '../lib/branding/faviconGenerate.js'
 import { planFeatureSummary } from '../../../shared/billing/planFeatures.js'
 import { normalizeDomainVerification, defaultDomainVerification } from '../../../shared/branding/domainVerification.js'
 import {
@@ -240,6 +242,19 @@ export async function registerBillingRoutes(app) {
       const { brandKit: sanitized, errors } = sanitizeOrgBrandKit(brandKit, subscription.planId)
       if (errors.length) return reply.code(403).send({ error: errors[0] })
       patch.brandKit = sanitized
+      if (sanitized == null) {
+        patch.brandFavicon = null
+      } else if (sanitized.logoUrl) {
+        const existingFavicon = readBrandFavicon(org.settings)
+        const logoChanged = existingFavicon?.sourceLogoUrl !== sanitized.logoUrl
+        if (logoChanged || !existingFavicon?.pngDataUrl) {
+          const generated = await generateSquareFavicon(sanitized.logoUrl)
+          if (generated) patch.brandFavicon = generated
+          else if (logoChanged) patch.brandFavicon = null
+        }
+      } else {
+        patch.brandFavicon = null
+      }
     }
     if (embedAllowedOrigins !== undefined) {
       const { embedAllowedOrigins: sanitized, errors } = sanitizeEmbedOrigins(

@@ -38,6 +38,7 @@ import { useEmbedMessaging } from '@/hooks/useEmbedMessaging'
 import { brandThemeToCssVars, ensureBrandFontLoaded } from '@shared/branding/brandTheme.js'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { APP_NAME } from '@/constants/ui/branding'
+import { useWhiteLabelDocumentMeta } from '@/hooks/useWhiteLabelDocumentMeta'
 import { QUESTION_LOADERS } from './questions/questionLoaders'
 import { QuestionRenderer } from './questions'
 import { CoverPage, CompletionScreen, TerminationScreen, ClosedSurveyScreen, ExternalRedirectScreen } from './screens'
@@ -119,6 +120,13 @@ export function SurveyPreview({
   useEffect(() => {
     if (brandFontKey) ensureBrandFontLoaded(brandFontKey)
   }, [brandFontKey])
+
+  useWhiteLabelDocumentMeta({
+    enabled: isPublic,
+    surveyTitle: survey?.title,
+    branding,
+  })
+
   const displayLogo = survey?.companyLogo || branding?.logo || null
   const showPoweredByFooter = branding?.mustShowPlatformBranding === true
     || (isPublic && branding?.hidePlatformBranding !== true && branding?.canHidePlatformBranding !== true)

@@ -38,7 +38,7 @@ async function loadOrgBrandingContext(app, organizationId) {
     const [org, subscription] = await Promise.all([
       app.prisma.organization.findUnique({
         where: { id: organizationId },
-        select: { settings: true },
+        select: { name: true, settings: true },
       }),
       app.prisma.subscription.findUnique({
         where: { organizationId },
@@ -46,6 +46,7 @@ async function loadOrgBrandingContext(app, organizationId) {
       }),
     ])
     const value = {
+      name: org?.name || null,
       settings: org?.settings,
       planId: resolvePlanId(subscription?.planId),
     }
@@ -129,6 +130,7 @@ async function loadLivePublicSurvey(app, id, reply) {
         ...LIVE_SURVEY_SELECT,
         organization: {
           select: {
+            name: true,
             settings: true,
             subscription: { select: { planId: true } },
           },
@@ -137,6 +139,7 @@ async function loadLivePublicSurvey(app, id, reply) {
     })
     if (loaded?.organization) {
       app.cache.setOrgBranding(loaded.organizationId, {
+        name: loaded.organization.name || null,
         settings: loaded.organization.settings,
         planId: resolvePlanId(loaded.organization.subscription?.planId),
       })
@@ -163,8 +166,10 @@ async function loadLivePublicSurvey(app, id, reply) {
 
 async function sendPublicSurvey(app, request, reply, row) {
   const isEmbed = request.query?.embed === '1' || request.query?.embed === 'true'
-  const { settings, planId } = await loadOrgBrandingContext(app, row.organizationId)
-  const branding = buildPublicBrandingPayload(settings, row.survey, planId)
+  const { name, settings, planId } = await loadOrgBrandingContext(app, row.organizationId)
+  const branding = buildPublicBrandingPayload(settings, row.survey, planId, {
+    organizationName: name,
+  })
   const embedOrigins = readEmbedAllowedOrigins(settings)
   applyEmbedSecurityHeaders(reply, { isEmbed, embedOrigins })
   const quotaFull = await isSurveyQuotaFull(

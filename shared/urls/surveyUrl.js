@@ -79,7 +79,7 @@ export function buildLocalTakeUrl(surveyId, origin = typeof window !== 'undefine
   return `${base}#/take/${surveyId}`
 }
 
-/** Extract survey host from hostname (surveys.rescopesurveys or cocacola.com). */
+/** Extract survey host from hostname (surveys.rescopesurveys.com). */
 export function parseSurveyHost(hostname) {
   const host = String(hostname || '').split(':')[0].toLowerCase()
   const surveysMatch = host.match(/^surveys\.([a-z0-9-]+(?:\.[a-z0-9-]+)*)$/)

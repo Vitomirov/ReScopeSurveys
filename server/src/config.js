@@ -211,6 +211,9 @@ export function loadConfig(env = process.env) {
   const refreshTokenExpiresIn = env.REFRESH_TOKEN_EXPIRES_IN || DEFAULT_REFRESH_TOKEN_EXPIRES_IN
   // Internal compatibility alias used by the auth plugin.
   const jwtExpiresIn = accessTokenExpiresIn
+  // White-label HTML injection loads the built SPA shell (Docker: web container).
+  const spaShellPath = String(env.SPA_SHELL_PATH || '').trim() || null
+  const spaShellUrl = String(env.SPA_SHELL_URL || 'http://web/index.html').trim()
 
   return {
     ...email,
@@ -232,6 +235,8 @@ export function loadConfig(env = process.env) {
     rateLimitRedisRequired,
     redisUrl,
     internalApiSecret,
+    spaShellPath,
+    spaShellUrl,
     panelOauth: {
       clientId: String(env.PANEL_OAUTH_CLIENT_ID || '').trim(),
       clientSecret: String(env.PANEL_OAUTH_CLIENT_SECRET || '').trim(),
