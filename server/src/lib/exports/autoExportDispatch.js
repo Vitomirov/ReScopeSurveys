@@ -171,23 +171,18 @@ async function dispatchSurvey(app, surveyId) {
     return
   }
 
-  const creator = await app.prisma.user.findUnique({
-    where: { id: survey.createdById },
-    select: { id: true, email: true, name: true },
-  })
-  if (!creator?.email) {
-    await cancelAutoExportDispatch(app, surveyId)
-    return
-  }
-
   try {
-    await runAutomatedEmailExport(app, {
+    const result = await runAutomatedEmailExport(app, {
       survey,
       organizationId: row.organizationId,
-      creator,
+      creatorUserId: survey.createdById,
       collectionFrom: row.cycleStartedAt,
       collectionTo: now,
     })
+    if (result.noRecipients) {
+      await cancelAutoExportDispatch(app, surveyId)
+      return
+    }
     await cancelAutoExportDispatch(app, surveyId)
   } catch (err) {
     app.log?.error?.({ err, surveyId }, 'automated export dispatch failed')

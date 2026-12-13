@@ -21,13 +21,18 @@ import {
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
 import {
-  normalizeAutoExport, sanitizeAutoExportForEntitlements, toStoredAutoExport,
+  normalizeAutoExport,
+  resolveAutoExportRecipientUserIds,
+  sanitizeAutoExportForEntitlements,
+  toStoredAutoExport,
+  userHasExportEmail,
 } from '@shared/exports/autoExport.js'
 import { EXPORT_COPY } from '@/constants/export/exportCopy.js'
 import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
-import { useToast } from '@/components/ui'
+import { InlineLoader, useToast } from '@/components/ui'
+import { roleLabel } from '@/utils/platform/permissions'
 
 const EMPTY_EXPORT_FILTERS = Object.freeze({
   statuses: [],
@@ -465,11 +470,130 @@ function AutoExportToggle({ enabled, onChange }) {
   )
 }
 
+function AutoExportRecipients({
+  autoExport,
+  members,
+  membersLoading,
+  creatorUserId,
+  onRecipientsChange,
+}) {
+  const selected = useMemo(
+    () => new Set(resolveAutoExportRecipientUserIds(autoExport, { creatorUserId })),
+    [autoExport, creatorUserId],
+  )
+
+  const emailableMembers = useMemo(
+    () => members.filter(userHasExportEmail),
+    [members],
+  )
+
+  const setRecipientIds = (ids) => {
+    onRecipientsChange(ids)
+  }
+
+  const toggleMember = (memberId, hasEmail) => {
+    if (!hasEmail) return
+    const next = new Set(resolveAutoExportRecipientUserIds(autoExport, { creatorUserId }))
+    if (next.has(memberId)) next.delete(memberId)
+    else next.add(memberId)
+    setRecipientIds([...next])
+  }
+
+  const selectAllWithEmail = () => {
+    setRecipientIds(emailableMembers.map(m => m.id))
+  }
+
+  const clearAll = () => {
+    setRecipientIds([])
+  }
+
+  if (membersLoading) {
+    return (
+      <div className="pt-1">
+        <InlineLoader label={EXPORT_COPY.autoExportRecipientsLoading} />
+      </div>
+    )
+  }
+
+  if (!members.length) {
+    return (
+      <p className="text-xs text-ink-500">No team members found in this organization.</p>
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button
+          type="button"
+          onClick={selectAllWithEmail}
+          disabled={!emailableMembers.length}
+          className="text-xs font-medium text-brand-600 hover:text-brand-800 disabled:text-ink-300"
+        >
+          Select all with email
+        </button>
+        <button
+          type="button"
+          onClick={clearAll}
+          className="text-xs font-medium text-ink-500 hover:text-ink-700"
+        >
+          Clear
+        </button>
+      </div>
+      <ul
+        className="max-h-48 sm:max-h-56 overflow-y-auto overscroll-y-contain rounded-lg border border-ink-100 divide-y divide-ink-100 bg-white"
+        role="group"
+        aria-label="Email recipients"
+      >
+        {members.map((member) => {
+          const hasEmail = userHasExportEmail(member)
+          const checked = selected.has(member.id)
+          const displayName = member.name || member.email || 'Team member'
+          const initial = (displayName[0] || '?').toUpperCase()
+          const inputId = `auto-export-recipient-${member.id}`
+          return (
+            <li key={member.id}>
+              <label
+                htmlFor={inputId}
+                className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+                  hasEmail ? 'hover:bg-ink-50/80' : 'opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <input
+                  id={inputId}
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-ink-300 text-emerald-600 focus:ring-brand-500 shrink-0"
+                  checked={checked && hasEmail}
+                  disabled={!hasEmail}
+                  onChange={() => toggleMember(member.id, hasEmail)}
+                />
+                <span className="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center text-xs font-bold text-brand-600 shrink-0">
+                  {initial}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-ink-800 truncate">{displayName}</span>
+                  <span className="block text-[11px] text-ink-400 truncate">
+                    {hasEmail ? member.email : EXPORT_COPY.autoExportNoEmail}
+                    {member.role ? ` · ${roleLabel(member.role)}` : ''}
+                  </span>
+                </span>
+              </label>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 function AutomatedExportPanel({
   autoExport,
   onAutoExportChange,
   exportTimeZone,
   customAutoExport = false,
+  members = [],
+  membersLoading = false,
+  creatorUserId = null,
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const preset = autoExport.preset || 'smart'
@@ -508,8 +632,8 @@ function AutomatedExportPanel({
 
   const body = !enabled ? (
     <p className="text-xs text-ink-500 leading-relaxed">
-      Turn on automatic export to email the survey creator CSV download links when new
-      responses arrive.{tzNote}
+      Turn on automatic export to email selected team members CSV download links when new
+      responses arrive. By default, only the survey creator is notified.{tzNote}
     </p>
   ) : (
     <>
@@ -592,6 +716,22 @@ function AutomatedExportPanel({
 
       <div className="border-t border-ink-100 pt-4 space-y-3">
         <div>
+          <p className="text-xs font-semibold text-ink-700">Email recipients</p>
+          <p className="text-xs text-ink-500 mt-0.5 leading-relaxed">
+            {EXPORT_COPY.autoExportRecipientsHint}
+          </p>
+        </div>
+        <AutoExportRecipients
+          autoExport={autoExport}
+          members={members}
+          membersLoading={membersLoading}
+          creatorUserId={creatorUserId}
+          onRecipientsChange={(recipientUserIds) => applyPatch({ recipientUserIds })}
+        />
+      </div>
+
+      <div className="border-t border-ink-100 pt-4 space-y-3">
+        <div>
           <p className="text-xs font-semibold text-ink-700">Which responses to include</p>
           <p className="text-xs text-ink-500 mt-0.5 leading-relaxed">
             Filters apply to each automated CSV. Only terminal responses start a delivery
@@ -611,7 +751,7 @@ function AutomatedExportPanel({
     <ExportSectionCard
       icon={Mail}
       title="Automatic export"
-      description={`Scheduled email delivery to the survey creator.${tzNote}`}
+      description={`Scheduled email delivery to selected team members.${tzNote}`}
       action={(
         <AutoExportToggle
           enabled={enabled}
@@ -736,7 +876,13 @@ function ExportHistory({ history }) {
 }
 
 // ─── Main ExportManager ─────────────────────────────────────────────────────
-export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
+export function ExportManager({
+  survey,
+  items,
+  creatorUserId = null,
+  onClose,
+  onSetSurveySetting,
+}) {
   const surveyId = survey?.id
   const { toast } = useToast()
 
@@ -753,6 +899,8 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
   const [defaultedSinceExport, setDefaultedSinceExport] = useState(false)
   const [planEmailExport, setPlanEmailExport] = useState(false)
   const [planCustomAutoExport, setPlanCustomAutoExport] = useState(false)
+  const [exportMembers, setExportMembers] = useState([])
+  const [exportMembersLoading, setExportMembersLoading] = useState(useApi)
 
   const autoExport = useMemo(
     () => normalizeAutoExport(survey?.settings?.autoExport),
@@ -786,15 +934,19 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
 
   useEffect(() => {
     if (!useApi) return
+    setExportMembersLoading(true)
     fetchExportCapabilities()
       .then((data) => {
         setPlanEmailExport(Boolean(data?.emailExport))
         setPlanCustomAutoExport(Boolean(data?.customAutoExport))
+        setExportMembers(Array.isArray(data?.members) ? data.members : [])
       })
       .catch(() => {
         setPlanEmailExport(false)
         setPlanCustomAutoExport(false)
+        setExportMembers([])
       })
+      .finally(() => setExportMembersLoading(false))
   }, [])
 
   const localResponses = useMemo(() => loadResponses(surveyId), [surveyId, tick])
@@ -997,6 +1149,9 @@ export function ExportManager({ survey, items, onClose, onSetSurveySetting }) {
                 onAutoExportChange={handleAutoExportChange}
                 exportTimeZone={exportTimeZone || browserExportTimeZone()}
                 customAutoExport={planCustomAutoExport}
+                members={exportMembers}
+                membersLoading={exportMembersLoading}
+                creatorUserId={creatorUserId}
               />
             )}
 

@@ -447,6 +447,7 @@ export default function App() {
             key={id}
             initialState={builderState(id, entry)}
             initialRevision={entry?.revision ?? null}
+            surveyOwnerId={entry?.ownerId ?? null}
             onBackToDashboard={back}
             openExport={openExport}
           />

@@ -17,6 +17,7 @@ export function BuilderModals({
   showExport,
   survey,
   items,
+  surveyOwnerId = null,
   onCloseTest,
   onCloseExport,
   onSetSurveySetting,
@@ -33,6 +34,7 @@ export function BuilderModals({
           <ExportManager
             survey={survey}
             items={items}
+            creatorUserId={surveyOwnerId}
             onClose={onCloseExport}
             onSetSurveySetting={onSetSurveySetting}
           />

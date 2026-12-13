@@ -8,7 +8,11 @@ import {
   normalizeExportStatuses,
   resolveExportWindow,
 } from '../../../../shared/exports/exportFilters.js'
-import { readAutoExportFromSurveySettings } from '../../../../shared/exports/autoExport.js'
+import {
+  readAutoExportFromSurveySettings,
+  resolveAutoExportRecipientUserIds,
+  userHasExportEmail,
+} from '../../../../shared/exports/autoExport.js'
 import { exportTimeZoneForSurveyRecord } from '../../../../shared/exports/exportTimeZone.js'
 import { surveyJsonSettings, surveyTitleOf } from '../../../../shared/exports/responseNotifications.js'
 import {
@@ -84,26 +88,26 @@ async function persistExport(app, data, { cancelPending = false } = {}) {
   return row
 }
 
-async function sendDigest(app, {
+async function loadEmailableRecipients(prisma, organizationId, recipientIds) {
+  if (!recipientIds.length) return []
+  const users = await prisma.user.findMany({
+    where: { organizationId, id: { in: recipientIds } },
+    select: { id: true, email: true, name: true },
+  })
+  const byId = new Map(users.map(u => [u.id, u]))
+  return recipientIds.map(id => byId.get(id)).filter(userHasExportEmail)
+}
+
+async function deliverExportDigests(app, {
   survey,
   organizationId,
-  recipient,
+  recipients,
   newCount,
   filters,
   automated,
   exportedById,
+  cancelPending,
 }) {
-  const surveyTitle = surveyTitleOf(survey)
-  const callerName = recipient.name || recipient.email || 'there'
-  const to = recipient.email
-  if (!to) {
-    const err = new Error(automated
-      ? 'Survey creator has no email address'
-      : 'Caller has no email address')
-    err.statusCode = 400
-    throw err
-  }
-
   const totalResponses = await countAllResponses(app.prisma, {
     organizationId,
     surveyId: survey.id,
@@ -115,12 +119,47 @@ async function sendDigest(app, {
     exportedById,
     rowCount: newCount,
     filters,
-  }, { cancelPending: !automated })
+  }, { cancelPending })
+
+  for (const recipient of recipients) {
+    await emailExportDigest(app, {
+      survey,
+      exportId: row.id,
+      recipient,
+      newCount,
+      filters,
+      totalResponses,
+      automated,
+    })
+  }
+
+  return row
+}
+
+async function emailExportDigest(app, {
+  survey,
+  exportId,
+  recipient,
+  newCount,
+  filters,
+  totalResponses,
+  automated,
+}) {
+  const surveyTitle = surveyTitleOf(survey)
+  const callerName = recipient.name || recipient.email || 'there'
+  const to = recipient.email
+  if (!to) {
+    const err = new Error(automated
+      ? 'Recipient has no email address'
+      : 'Caller has no email address')
+    err.statusCode = 400
+    throw err
+  }
 
   const mail = exportDigestEmail({
     appUrl: app.config.appUrl,
     surveyId: survey.id,
-    exportId: row.id,
+    exportId,
     surveyTitle,
     newCount,
     callerName,
@@ -131,6 +170,27 @@ async function sendDigest(app, {
     automated,
   })
   await app.mailer.send({ to, ...mail })
+}
+
+async function sendDigest(app, {
+  survey,
+  organizationId,
+  recipient,
+  newCount,
+  filters,
+  automated,
+  exportedById,
+}) {
+  const row = await deliverExportDigests(app, {
+    survey,
+    organizationId,
+    recipients: [recipient],
+    newCount,
+    filters,
+    automated,
+    exportedById,
+    cancelPending: !automated,
+  })
 
   return { ok: true, newCount, emailed: true, empty: false, exportId: row.id }
 }
@@ -205,10 +265,13 @@ export async function runManualEmailExport(app, {
   })
 }
 
+/**
+ * @returns {Promise<{ ok: true, newCount: number, emailed: boolean, empty: boolean, exportId?: string, noRecipients?: boolean }>}
+ */
 export async function runAutomatedEmailExport(app, {
   survey,
   organizationId,
-  creator,
+  creatorUserId,
   collectionFrom,
   collectionTo,
 }) {
@@ -255,13 +318,33 @@ export async function runAutomatedEmailExport(app, {
     dateTo: dates.dateTo,
   })
 
-  return sendDigest(app, {
+  const recipientIds = resolveAutoExportRecipientUserIds(settings, {
+    creatorUserId: creatorUserId ?? survey.createdById,
+  })
+  if (!recipientIds.length) {
+    return { ok: true, newCount, emailed: false, empty: false, noRecipients: true }
+  }
+
+  const recipients = await loadEmailableRecipients(
+    app.prisma,
+    organizationId,
+    recipientIds,
+  )
+
+  if (!recipients.length) {
+    return { ok: true, newCount, emailed: false, empty: false, noRecipients: true }
+  }
+
+  const row = await deliverExportDigests(app, {
     survey,
     organizationId,
-    recipient: creator,
+    recipients,
     newCount,
     filters,
     automated: true,
     exportedById: null,
+    cancelPending: false,
   })
+
+  return { ok: true, newCount, emailed: true, empty: false, exportId: row.id }
 }

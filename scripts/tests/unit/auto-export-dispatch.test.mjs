@@ -6,7 +6,9 @@ import assert from 'node:assert/strict'
 import {
   AUTO_EXPORT_PRESETS,
   computeScheduledDueAt,
+  filterRecipientUserIds,
   normalizeAutoExport,
+  resolveAutoExportRecipientUserIds,
   shouldDispatchExport,
   toStoredAutoExport,
 } from '../../../shared/exports/autoExport.js'
@@ -40,6 +42,41 @@ test('normalizeAutoExport preserves delivery filters', () => {
   assert.deepEqual(n.statuses, ['complete'])
   assert.equal(n.dateFrom, '2026-08-01')
   assert.equal(n.dateTo, '')
+})
+
+test('normalizeAutoExport dedupes recipientUserIds', () => {
+  const n = normalizeAutoExport({
+    recipientUserIds: ['u1', 'u1', ' u2 ', 3, ''],
+  })
+  assert.deepEqual(n.recipientUserIds, ['u1', 'u2'])
+})
+
+test('resolveAutoExportRecipientUserIds falls back to creator', () => {
+  const n = normalizeAutoExport({})
+  assert.deepEqual(resolveAutoExportRecipientUserIds(n, { creatorUserId: 'c1' }), ['c1'])
+  assert.deepEqual(
+    resolveAutoExportRecipientUserIds(
+      normalizeAutoExport({ recipientUserIds: ['a', 'b'] }),
+      { creatorUserId: 'c1' },
+    ),
+    ['a', 'b'],
+  )
+})
+
+test('filterRecipientUserIds keeps allowed only', () => {
+  const allowed = new Set(['a', 'c'])
+  assert.deepEqual(filterRecipientUserIds(['a', 'b', 'c', 'a'], allowed), ['a', 'c'])
+})
+
+test('toStoredAutoExport persists recipientUserIds when set', () => {
+  const stored = toStoredAutoExport(normalizeAutoExport({
+    enabled: true,
+    preset: 'smart',
+    recipientUserIds: ['u1'],
+  }))
+  assert.deepEqual(stored.recipientUserIds, ['u1'])
+  const empty = toStoredAutoExport(normalizeAutoExport({ enabled: true, preset: 'smart' }))
+  assert.equal(empty.recipientUserIds, undefined)
 })
 
 test('toStoredAutoExport omits custom timing unless preset is custom', () => {

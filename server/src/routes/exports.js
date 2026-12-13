@@ -31,9 +31,19 @@ export async function registerExportRoutes(app) {
       assertEmailExportAllowed(app.prisma, orgId),
       loadOrgEntitlementContext(app.prisma, orgId, { provision: false }),
     ])
+    const emailExport = gate.ok
+    let members = []
+    if (emailExport) {
+      members = await app.prisma.user.findMany({
+        where: { organizationId: orgId },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, email: true, role: true },
+      })
+    }
     return {
-      emailExport: gate.ok,
-      customAutoExport: Boolean(gate.ok && ctx.ok && ctx.customAutoExportAllowed),
+      emailExport,
+      customAutoExport: Boolean(emailExport && ctx.ok && ctx.customAutoExportAllowed),
+      members,
     }
   })
 

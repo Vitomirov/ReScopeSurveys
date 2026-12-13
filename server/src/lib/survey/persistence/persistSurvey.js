@@ -7,7 +7,10 @@ import { assignPublicPath } from '../public/surveyPublicPath.js'
 import { enforceSurveyBranding, loadOrgPlanContext } from '../../branding/brandEnforcement.js'
 import { assertCanCreateSurvey } from '../../billing/planEnforcement.js'
 import { sanitizeSurveyHtml, sanitizeSurveyItems } from './sanitizeHtml.js'
-import { sanitizeAutoExportForEntitlements } from '../../../../../shared/exports/autoExport.js'
+import {
+  filterRecipientUserIds,
+  sanitizeAutoExportForEntitlements,
+} from '../../../../../shared/exports/autoExport.js'
 import { mergeValidatedSurveySettings } from './sanitizeSurveySettings.js'
 import { loadOrgEntitlementContext } from '../../billing/orgEntitlements.js'
 import { appendAudit } from '../../audit.js'
@@ -23,10 +26,19 @@ export async function prepareSurveyData(prisma, organizationId, survey, surveyId
   let settings = htmlSafe.settings
   if (settings && typeof settings === 'object' && settings.autoExport) {
     const allowCustom = entCtx.ok && entCtx.customAutoExportAllowed
-    settings = {
-      ...settings,
-      autoExport: sanitizeAutoExportForEntitlements(settings.autoExport, { allowCustom }),
+    let autoExport = sanitizeAutoExportForEntitlements(settings.autoExport, { allowCustom })
+    const ids = autoExport?.recipientUserIds
+    if (ids?.length) {
+      const rows = await prisma.user.findMany({
+        where: { organizationId, id: { in: ids } },
+        select: { id: true },
+      })
+      const filtered = filterRecipientUserIds(ids, rows.map(r => r.id))
+      autoExport = { ...autoExport }
+      if (filtered.length) autoExport.recipientUserIds = filtered
+      else delete autoExport.recipientUserIds
     }
+    settings = { ...settings, autoExport }
   }
   const settingsResult = mergeValidatedSurveySettings(settings)
   if (!settingsResult.ok) {

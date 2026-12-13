@@ -14,6 +14,7 @@ import { ImportReviewBanner } from '@/components/builder/import/ImportReviewBann
 export function SurveyBuilder({
   initialState,
   initialRevision = null,
+  surveyOwnerId = null,
   onBackToDashboard,
   openExport = false,
 }) {
@@ -98,6 +99,7 @@ export function SurveyBuilder({
         showExport={builder.showExport}
         survey={builder.state.survey}
         items={builder.state.items}
+        surveyOwnerId={surveyOwnerId}
         onCloseTest={() => builder.setShowTest(false)}
         onCloseExport={() => builder.setShowExport(false)}
         onSetSurveySetting={(key, value) => builder.dispatch({

@@ -13,6 +13,44 @@ export const AUTO_EXPORT_PRESETS = {
 }
 
 const PRESET_IDS = new Set(['smart', 'quiet', 'instant', 'custom'])
+const MAX_RECIPIENT_USER_IDS = 200
+
+export function userHasExportEmail(user) {
+  return typeof user?.email === 'string' && Boolean(user.email.trim())
+}
+
+function normalizeRecipientUserIds(raw) {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set()
+  const out = []
+  for (const item of raw) {
+    if (typeof item !== 'string') continue
+    const id = item.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+    if (out.length >= MAX_RECIPIENT_USER_IDS) break
+  }
+  return out
+}
+
+/** Keep only IDs present in allowedIdSet (Set or iterable of strings). */
+export function filterRecipientUserIds(ids, allowedIdSet) {
+  const allowed = allowedIdSet instanceof Set ? allowedIdSet : new Set(allowedIdSet)
+  return normalizeRecipientUserIds(ids).filter(id => allowed.has(id))
+}
+
+/**
+ * Explicit recipientUserIds when non-empty; otherwise survey creator when known.
+ */
+export function resolveAutoExportRecipientUserIds(autoExport, { creatorUserId } = {}) {
+  const ids = normalizeRecipientUserIds(autoExport?.recipientUserIds)
+  if (ids.length) return ids
+  if (typeof creatorUserId === 'string' && creatorUserId.trim()) {
+    return [creatorUserId.trim()]
+  }
+  return []
+}
 
 function clampMinutes(value, fallback) {
   const n = Number(value)
@@ -45,6 +83,7 @@ export function normalizeAutoExport(raw) {
     statuses: normalizeExportStatuses(input.statuses),
     dateFrom: dates.dateFrom,
     dateTo: dates.dateTo,
+    recipientUserIds: normalizeRecipientUserIds(input.recipientUserIds),
   }
 }
 
@@ -76,6 +115,8 @@ export function toStoredAutoExport(merged) {
     stored.quietMinutes = merged.quietMinutes
     stored.maxWaitMinutes = merged.maxWaitMinutes
   }
+  const recipients = normalizeRecipientUserIds(merged.recipientUserIds)
+  if (recipients.length) stored.recipientUserIds = recipients
   return stored
 }
 
