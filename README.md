@@ -114,6 +114,7 @@ survey-builder/
 │   │   ├── taker/          SurveyPreview, question renderers, screens
 │   │   ├── shared/         ConditionBuilder, RichTextEditor, NavigationLockEditor, …
 │   │   └── ui/             Primitives (Modal, Toast, loaders)
+│   ├── website/            Public marketing site (sections + marketing.css)
 │   ├── config/             Feature flags (`api.js`)
 │   ├── constants/          Survey defaults, navigation lock, auth copy
 │   ├── hooks/              useAutosave, usePageNavigationLock
@@ -131,7 +132,7 @@ survey-builder/
 ├── docker/                 nginx config for the web container + host Caddyfile template
 ├── k6/                     Load test script + Docker stats sidecar
 ├── docs/                   Module reference, smoke checklist, deploy guide
-├── docker-compose.yml      Full stack (Postgres + API + web)
+├── docker-compose.yml      Full stack (Postgres + API + web nginx service — not a repo folder)
 ├── docker-compose.prod.yml VPS override — publish web on 127.0.0.1 only
 ├── docker-compose.load.yml 2 CPU / 4 GB limits + k6 runner
 ├── Dockerfile              Production web image (VITE_USE_API=true)

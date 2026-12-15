@@ -7,7 +7,7 @@ import { AUTH_PROFILE, AUTH_VALIDATION } from '@/constants/auth/authCopy'
 import { PASSWORD_HINT, validatePassword } from '@shared/auth/passwordPolicy.js'
 import { FieldHint } from '@/components/auth/shared/AuthFormParts.jsx'
 import { useToast } from '@/components/ui'
-import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { UserAvatar } from '@/components/dashboard/primitives/UserAvatar.jsx'
 import { TotpSettings } from '@/components/dashboard/account/TotpSettings.jsx'
 
 const MAX_AVATAR_BYTES = 512 * 1024

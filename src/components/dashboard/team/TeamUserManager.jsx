@@ -8,8 +8,8 @@ import { roleLabel } from '@/utils/platform/permissions'
 import { grantIncludesPanel } from '@/utils/panelLink'
 import { AUTH_TEAM, AUTH_PROFILE } from '@/constants/auth/authCopy'
 import { validatePassword } from '@shared/auth/passwordPolicy.js'
-import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
-import { EntitlementCheckbox } from '@/components/dashboard/shared/EntitlementCheckbox.jsx'
+import { UserAvatar } from '@/components/dashboard/primitives/UserAvatar.jsx'
+import { EntitlementCheckbox } from '@/components/dashboard/primitives/EntitlementCheckbox.jsx'
 
 /** Guarantees each required character class, then fills to 14. */
 function generatePassword() {
@@ -33,7 +33,7 @@ const EMPTY_FORM = { email: '', username: '', password: '', name: '', role: 'edi
 function PanelAccessField({ value, onChange, panelAvailable }) {
   return (
     <div>
-      <label className="text-xs text-ink-500 mb-1 block">Accesssss</label>
+      <label className="text-xs text-ink-500 mb-1 block">Access</label>
       <div className="flex flex-col gap-1.5 pt-1">
         <span className="text-sm text-ink-700">{AUTH_TEAM.accessBuilder}</span>
         <EntitlementCheckbox

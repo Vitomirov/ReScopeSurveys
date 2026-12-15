@@ -118,7 +118,7 @@ export const MARKETING_PLAN_MATRIX = {
     },
     {
       feature: 'Unique email & device fingerprinting',
-      values: ['—', 'Up to 1,000/day', 'Up to 1,000/day (unlimited opt.)'],
+      values: ['—', 'Unlimited', 'Unlimited'],
     },
     {
       feature: '"Since last export" & Exclusion list CSV scrubbing',

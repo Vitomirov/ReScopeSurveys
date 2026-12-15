@@ -16,7 +16,7 @@ import { AUTH_PROFILE, AUTH_TEAM } from '@/constants/auth/authCopy'
 import { roleLabel, canManagePlatform } from '@/utils/platform/permissions'
 import { panelStartUrl } from '@/utils/panelLink'
 import { prefetchBuilder } from '@/utils/routing/routePrefetch'
-import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { UserAvatar } from '@/components/dashboard/primitives/UserAvatar.jsx'
 import { NotificationBell } from '@/components/dashboard/notifications/NotificationBell.jsx'
 
 function UserMenu({

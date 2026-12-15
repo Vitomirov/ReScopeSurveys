@@ -6,31 +6,49 @@ Module layout and stable import paths for developers extending question types, w
 
 ---
 
-## Top-level components
+## Top-level views
 
-Import from `@/components`:
+Routes lazy-load concrete modules (no `@/components` barrel). Common entry paths:
 
-| Export | Module | Purpose |
-|--------|--------|---------|
-| `LoginPage` | `auth/LoginPage` | Admin login |
-| `Dashboard` | `dashboard/Dashboard` | Survey library home |
-| `PlatformConsole` | `dashboard/PlatformConsole` | Platform owner vendor console |
-| `PlatformSettings` | `dashboard/PlatformSettings` | Clients/topics admin |
-| `SurveyBuilder` | `builder/SurveyBuilder` | Main builder UI |
-| `SurveyMetadata` | `builder/SurveyMetadata` | Internal survey fields |
-| `ExportManager` | `builder/ExportManager` | Response CSV export modal |
-| `SurveyTestRunner` | `builder/test-runner` | Branch simulation modal |
-| `SurveyPreview` | `taker/SurveyPreview` | Respondent-facing survey |
+| View | Module | Purpose |
+|------|--------|---------|
+| `LoginPage` | `components/auth/pages/LoginPage.jsx` | Login and signup |
+| `AccountLinkPage` | `components/auth/pages/AccountLinkPage.jsx` | Forgot/reset password, invite, verify email |
+| `MarketingPage` | `website/MarketingPage.jsx` | Public marketing site |
+| `Dashboard` | `components/dashboard/shell/Dashboard.jsx` | Survey library home |
+| `PlatformConsole` | `components/dashboard/shell/PlatformConsole.jsx` | Platform owner vendor console |
+| `PlatformSettings` | `components/dashboard/platform/PlatformSettings.jsx` | Clients/topics admin |
+| `SurveyBuilder` | `components/builder/shell/SurveyBuilder.jsx` | Main builder UI |
+| `ExportManager` | `components/builder/managers/ExportManager.jsx` | Response CSV export modal |
+| `SurveyTestRunner` | `components/builder/test-runner/SurveyTestRunner.jsx` | Branch simulation modal |
+| `SurveyPreview` | `components/taker/SurveyPreview.jsx` | Respondent-facing survey |
+
+### Marketing site (`website/`)
+
+- Sections: `website/sections/` (`Hero`, `Pricing`, `Header`, …) — use `website/styles/marketing.css`, not app Tailwind layout shells.
+- Navigation helpers (e.g. pricing compare link from auth): `website/pricingNav.jsx` — **do not** import `website/sections/*` from app code except via these thin nav modules.
 
 ### Builder layout
 
 ```
 builder/
+├── shell/           SurveyBuilder, BuilderHeader, BuilderWorkspace, …
 ├── panels/          AddPanel, StatsPanel, EmptyState
 ├── test-runner/     analyzeBranches, runSimulation, SurveyTestRunner
 ├── editors/         QuestionTypeEditor + type editors (registry)
 ├── items/           QuestionCard, PageBreakItem, GroupItem, …
-└── SurveyBuilder.jsx
+└── index.js         Barrel for settings panels used by SurveyHeaderCard only
+```
+
+### Dashboard layout
+
+```
+dashboard/
+├── shell/           Dashboard, DashboardHeader, PlatformConsole, …
+├── platform/        Billing, brand kit, domains, PlatformSettings
+├── team/            Team panel, members modal
+├── account/         Account settings, profile, TOTP
+└── primitives/      UserAvatar, EntitlementCheckbox (dashboard-only)
 ```
 
 ### Taker layout

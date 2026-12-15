@@ -6,7 +6,7 @@ import { fetchEmployees, fetchEmployeeDetail } from '@/api/platform/admin'
 import { roleLabel } from '@/utils/platform/permissions'
 import { SURVEY_STATUSES } from '@/utils/data/platformStore'
 import { InlineLoader, Modal, useToast } from '@/components/ui'
-import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { UserAvatar } from '@/components/dashboard/primitives/UserAvatar.jsx'
 import { formatDate } from '@/utils/format/format'
 
 const fmtDate = (iso) => formatDate(iso, { fallback: AUTH_TEAM.noActivity })

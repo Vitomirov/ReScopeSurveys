@@ -8,7 +8,7 @@ import { SignupPlanPanelAside, SignupPlanPanelCompact } from '@/components/auth/
 import { LoginWelcomePanelAside, LoginWelcomePanelCompact } from '@/components/auth/layout/LoginWelcomePanel.jsx'
 import { FieldHint } from '@/components/auth/shared/AuthFormParts.jsx'
 import { AuthSplitLayout } from '@/components/auth/layout/AuthSplitLayout.jsx'
-import { PricingCompareLink } from '@/website/components/Pricing.jsx'
+import { PricingCompareLink } from '@/website/pricingNav.jsx'
 import { nav } from '@/utils/routing/appRoute'
 import { normalizeSignupPlanId } from '@shared/billing/planCatalog.js'
 import { PASSWORD_HINT, validatePassword } from '@shared/auth/passwordPolicy.js'

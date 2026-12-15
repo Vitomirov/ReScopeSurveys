@@ -31,8 +31,8 @@ import { HeaderLogoutButton } from '@/components/shared/layout/HeaderLogoutButto
 import { AppContentShell } from '@/components/shared/layout/AppContentShell.jsx'
 import { AppWorkspaceColumns } from '@/components/shared/layout/AppWorkspaceColumns.jsx'
 import { roleLabel } from '@/utils/platform/permissions'
-import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
-import { EntitlementCheckbox } from '@/components/dashboard/shared/EntitlementCheckbox.jsx'
+import { UserAvatar } from '@/components/dashboard/primitives/UserAvatar.jsx'
+import { EntitlementCheckbox } from '@/components/dashboard/primitives/EntitlementCheckbox.jsx'
 import { readOrgEntitlements } from '@shared/billing/orgEntitlements.js'
 
 const AccountSettingsModal = lazy(() => import('@/components/dashboard/account/AccountSettingsModal.jsx'))

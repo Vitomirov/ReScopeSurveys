@@ -32,7 +32,7 @@ import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
 import { InlineLoader, useToast } from '@/components/ui'
-import { UserAvatar } from '@/components/dashboard/shared/UserAvatar.jsx'
+import { UserAvatar } from '@/components/dashboard/primitives/UserAvatar.jsx'
 import { roleLabel } from '@/utils/platform/permissions'
 
 const EMPTY_EXPORT_FILTERS = Object.freeze({
