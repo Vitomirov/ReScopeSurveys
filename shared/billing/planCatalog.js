@@ -47,7 +47,7 @@ export const PLAN_CATALOG = {
   professional: {
     id: 'professional',
     name: 'Pro',
-    seats: 5,
+    seats: 15,
     priceCents: 39900,
     tier: 2,
     selfService: false,
@@ -69,7 +69,7 @@ export const PLAN_CATALOG = {
   enterprise: {
     id: 'enterprise',
     name: 'Agency',
-    seats: 10,
+    seats: 20,
     priceCents: 80000,
     tier: 3,
     selfService: false,
