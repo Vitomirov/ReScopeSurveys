@@ -9,6 +9,7 @@ COPY index.html vite.config.js postcss.config.js tailwind.config.js jsconfig.jso
 COPY public ./public
 COPY shared ./shared
 COPY src ./src
+COPY docs/PRIVACY_POLICY.md docs/TERMS_OF_SERVICE.md ./docs/
 
 ARG VITE_USE_API=true
 ENV VITE_USE_API=$VITE_USE_API

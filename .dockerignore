@@ -15,4 +15,6 @@ test-results
 *.log
 npm-debug.log*
 README.md
-docs
+docs/**
+!docs/PRIVACY_POLICY.md
+!docs/TERMS_OF_SERVICE.md
