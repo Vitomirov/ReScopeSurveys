@@ -3,7 +3,7 @@ import { nav, navMarketingHome } from '@/utils/routing/appRoute'
 import { isMarketingHomeRoute, scrollToMarketingTarget } from './scrollToSection'
 import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
 
-/** Header/footer nav from marketing home or legal pages (e.g. #/privacy). */
+/** Header/footer nav from marketing home or legal pages (e.g. /privacy). */
 export function useMarketingShellNav() {
   return useCallback((hash) => {
     if (hash === '#top') {

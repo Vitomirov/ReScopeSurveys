@@ -8,8 +8,9 @@ import { onAuthInvalidated } from '@/api/auth/authEvents'
 import { AUTH_ERRORS } from '@/constants/auth/authCopy'
 import { useApi } from '@/config/api'
 import { prefetchForRoute } from '@/utils/routing/routePrefetch'
-import { useRoute, nav, navMarketingHome, isMarketingRoute, isAccountLinkView, MARKETING_SHELL_VIEWS } from '@/utils/routing/appRoute'
-import { isMarketingSiteHost, usesSplitSiteHosts, assignAppRoute } from '@shared/urls/siteHosts.js'
+import { useRoute, nav, navMarketingHome, isMarketingRoute, isAccountLinkView } from '@/utils/routing/appRoute'
+import { isMarketingSiteHost, usesSplitSiteHosts, assignAppRoute, MARKETING_LEGAL_PATHS } from '@shared/urls/siteHosts.js'
+import { MARKETING_LEGAL_PAGE_SHELL } from '@/website/legal/marketingLegalPages.js'
 import { downloadExportCsv } from '@/api/survey/exports'
 import { downloadCSV } from '@/utils/csvExport'
 import { isNewSurveyDraft, markNewSurveyDraft } from '@/utils/data/surveyDrafts'
@@ -30,6 +31,7 @@ const MustChangePasswordPage = lazy(() => import('@/components/auth/pages/MustCh
 const MarketingPage    = lazy(() => import('@/website/MarketingPage.jsx'))
 const PrivacyPage      = lazy(() => import('@/website/PrivacyPage.jsx'))
 const TermsPage        = lazy(() => import('@/website/TermsPage.jsx'))
+const MARKETING_LEGAL_PAGE_COMPONENTS = { privacy: PrivacyPage, terms: TermsPage }
 const Dashboard        = lazy(() => import('@/components/dashboard/shell/Dashboard.jsx'))
 const PlatformConsole  = lazy(() => import('@/components/dashboard/shell/PlatformConsole.jsx'))
 const SurveyBuilder    = lazy(() => import('@/components/builder/shell/SurveyBuilder.jsx'))
@@ -327,13 +329,23 @@ export default function App() {
     )
   }
 
+  const legalShell = MARKETING_LEGAL_PAGE_SHELL[view]
+  const LegalPageComponent = MARKETING_LEGAL_PAGE_COMPONENTS[view]
+  if (legalShell && LegalPageComponent) {
+    return (
+      <Page title={legalShell.title} label={legalShell.label}>
+        <LegalPageComponent isAuthenticated={Boolean(session)} />
+      </Page>
+    )
+  }
+
   if (!session) {
     if (splitHosts && onMarketingHost && (view === 'login' || view === 'signup')) {
       return <PageLoader label="Opening sign-in…" />
     }
 
     const authGateViews = ['login', 'signup', 'builder', 'preview', 'export-download']
-    if (authGateViews.includes(view) || (splitHosts && !onMarketingHost && !MARKETING_SHELL_VIEWS.includes(view))) {
+    if (authGateViews.includes(view) || (splitHosts && !onMarketingHost && !MARKETING_LEGAL_PATHS.includes(view))) {
       return (
         <Page title="Sign-in error" label="Loading…">
           <LoginPage
@@ -346,41 +358,9 @@ export default function App() {
       )
     }
 
-    if (view === 'privacy') {
-      return (
-        <Page title="Privacy Policy" label="Loading policy…">
-          <PrivacyPage isAuthenticated={false} />
-        </Page>
-      )
-    }
-
-    if (view === 'terms') {
-      return (
-        <Page title="Terms of Service" label="Loading terms…">
-          <TermsPage isAuthenticated={false} />
-        </Page>
-      )
-    }
-
     return (
       <Page title="Marketing" label="Loading site…">
         <MarketingPage isAuthenticated={false} />
-      </Page>
-    )
-  }
-
-  if (view === 'privacy') {
-    return (
-      <Page title="Privacy Policy" label="Loading policy…">
-        <PrivacyPage isAuthenticated />
-      </Page>
-    )
-  }
-
-  if (view === 'terms') {
-    return (
-      <Page title="Terms of Service" label="Loading terms…">
-        <TermsPage isAuthenticated />
       </Page>
     )
   }

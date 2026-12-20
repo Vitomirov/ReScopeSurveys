@@ -184,14 +184,14 @@ export const MARKETING_TRUST = {
 /** Privacy policy — in-app route on marketing host; canonical URL matches docs/PRIVACY_POLICY.md */
 export const MARKETING_PRIVACY = {
   label: 'Privacy Policy',
-  routeHash: '#/privacy',
+  path: '/privacy',
   canonicalUrl: 'https://www.rescopesurveys.com/privacy',
 }
 
-/** Terms of service — in-app route on marketing host; canonical URL matches docs/TERMS_OF_SERVICE.md */
+/** Terms of service — path + canonical URL match docs/TERMS_OF_SERVICE.md */
 export const MARKETING_TERMS = {
   label: 'Terms of Service',
-  routeHash: '#/terms',
+  path: '/terms',
   canonicalUrl: 'https://www.rescopesurveys.com/terms',
 }
 
@@ -210,7 +210,7 @@ export const MARKETING_FOOTER = {
   id: 'contact',
   line1: 'Rescope Surveys • Operated by Imperator Consulting',
   links: [
-    { label: MARKETING_PRIVACY.label, href: MARKETING_PRIVACY.routeHash },
-    { label: MARKETING_TERMS.label, href: MARKETING_TERMS.routeHash },
+    { label: MARKETING_PRIVACY.label, href: MARKETING_PRIVACY.path },
+    { label: MARKETING_TERMS.label, href: MARKETING_TERMS.path },
   ],
 }

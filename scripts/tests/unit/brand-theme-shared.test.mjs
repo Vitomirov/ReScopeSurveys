@@ -44,6 +44,8 @@ import {
 import {
   APP_HOST,
   MARKETING_HOSTS,
+  MARKETING_LEGAL_PATHS,
+  resolveMarketingLegalView,
   isMarketingSiteHost,
   isAppSiteHost,
   usesSplitSiteHosts,
@@ -69,6 +71,16 @@ test('plan feature matrix gates by tier', () => {
   assert.equal(embedOriginLimit('enterprise'), null)
   assert.equal(maxSurveys('free_trial'), 5)
   assert.equal(maxSurveys('starter'), null)
+})
+
+test('marketing legal paths resolve from pathname', () => {
+  assert.deepEqual(MARKETING_LEGAL_PATHS, ['privacy', 'terms'])
+  assert.equal(resolveMarketingLegalView('/privacy', '', 'www.rescopesurveys.com'), 'privacy')
+  assert.equal(resolveMarketingLegalView('/terms', '', 'rescopesurveys.com'), 'terms')
+  assert.equal(resolveMarketingLegalView('/privacy', '', 'app.rescopesurveys.com'), 'privacy')
+  assert.equal(resolveMarketingLegalView('/privacy', '#/home', 'www.rescopesurveys.com'), null)
+  assert.equal(resolveMarketingLegalView('/privacy', '', 'surveys.rescopesurveys.com'), null)
+  assert.equal(resolveMarketingLegalView('/privacy', '', 'client.example.com'), null)
 })
 
 test('production host split: marketing apex vs app subdomain', () => {
@@ -111,8 +123,8 @@ test('planBillingPresentation matches public marketing tiers', () => {
   assert.equal(starter.price.amount, planPriceDisplay('starter').amount)
   assert.equal(agency.price.amount, '€800')
   assert.equal(starter.seats, 3)
-  assert.equal(pro.seats, 5)
-  assert.equal(agency.seats, 10)
+  assert.equal(pro.seats, 15)
+  assert.equal(agency.seats, 20)
   assert.equal(starter.highlights.length, PLAN_CATALOG.starter.highlights.length)
   assert.ok(agency.pricingNote.includes('8,000'))
 })

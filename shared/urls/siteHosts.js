@@ -10,6 +10,21 @@ export const APP_HOST = `app.${RESCOPESURVEYS_HOST}`
 
 export const MARKETING_HOSTS = [RESCOPESURVEYS_HOST, `www.${RESCOPESURVEYS_HOST}`]
 
+/** Path segments on marketing/app hosts (rescopesurveys.com/privacy, /terms — SPA + hash routes). */
+export const MARKETING_LEGAL_PATHS = Object.freeze(['privacy', 'terms'])
+
+/**
+ * Marketing/legal SPA view from pathname when hash is empty or dashboard root.
+ * Returns 'privacy' | 'terms' or null (e.g. surveys.* hosts keep path for public surveys).
+ */
+export function resolveMarketingLegalView(pathname = '', hash = '', hostname = '') {
+  if (!isMarketingSiteHost(hostname) && !isAppSiteHost(hostname)) return null
+  const hashRoute = String(hash).split('?')[0]
+  if (hashRoute && hashRoute !== '#/' && hashRoute !== '#') return null
+  const segment = String(pathname).replace(/^\//, '').split('/').filter(Boolean)[0]
+  return MARKETING_LEGAL_PATHS.includes(segment) ? segment : null
+}
+
 /** App-host views opened from emailed one-time links (#/<view>?token=…). */
 export const ACCOUNT_LINK_VIEWS = ['forgot-password', 'reset-password', 'accept-invite', 'verify-email']
 

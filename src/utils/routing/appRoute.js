@@ -30,6 +30,8 @@ import {
   buildAppLocationHash,
   isAppSiteHost,
   isMarketingSiteHost,
+  MARKETING_LEGAL_PATHS,
+  resolveMarketingLegalView,
   usesSplitSiteHosts,
 } from '@shared/urls/siteHosts.js'
 
@@ -44,11 +46,9 @@ const DASHBOARD = {
   surveyId: null,
   exportId: null,
 }
-const VIEWS     = ['builder', 'preview', 'take', 'embed']
-/** Public marketing/legal views available without sign-in (including on app host in split production). */
-export const MARKETING_SHELL_VIEWS = ['privacy', 'terms']
+const VIEWS = ['builder', 'preview', 'take', 'embed']
 
-const PUBLIC_APP_VIEWS = ['home', 'privacy', 'terms', 'login', 'signup', ...ACCOUNT_LINK_VIEWS]
+const PUBLIC_APP_VIEWS = ['home', ...MARKETING_LEGAL_PATHS, 'login', 'signup', ...ACCOUNT_LINK_VIEWS]
 const APP_ONLY_VIEWS = ['login', 'signup', 'dashboard', 'builder', 'preview', 'export-download', ...ACCOUNT_LINK_VIEWS]
 const PUBLIC_APP_HASH = new RegExp(`^#\\/(${PUBLIC_APP_VIEWS.join('|')})$`)
 
@@ -68,21 +68,7 @@ function parsePublicAppHash(hash = '') {
   const path = hashPath(hash)
   const match = path.match(PUBLIC_APP_HASH)
   if (match) {
-    const query = hashQuery(hash)
-    return {
-      view: match[1],
-      id: null,
-      byPath: false,
-      clientDomain: null,
-      isEmbed: false,
-      openExport: false,
-      signupPlanId: match[1] === 'signup'
-        ? normalizeSignupPlanId(query.get('plan'))
-        : null,
-      token: isAccountLinkView(match[1])
-        ? sanitizeAccountLinkToken(query.get('token'))
-        : null,
-    }
+    return publicShellRoute(match[1], hashQuery(hash))
   }
   return null
 }
@@ -115,6 +101,25 @@ function wantsExport(hash = '') {
   return hashQuery(hash).get('export') === '1'
 }
 
+function publicShellRoute(view, query = null) {
+  return {
+    view,
+    id: null,
+    byPath: false,
+    clientDomain: null,
+    isEmbed: false,
+    openExport: false,
+    signupPlanId: view === 'signup' && query
+      ? normalizeSignupPlanId(query.get('plan'))
+      : null,
+    token: isAccountLinkView(view) && query
+      ? sanitizeAccountLinkToken(query.get('token'))
+      : null,
+    surveyId: null,
+    exportId: null,
+  }
+}
+
 function parseExportDownload(hash = '') {
   if (hashPath(hash) !== '#/export-download') return null
   const query = hashQuery(hash)
@@ -132,12 +137,19 @@ function parseExportDownload(hash = '') {
   }
 }
 
-export function parseRoute(hash = window.location.hash, pathname = window.location.pathname) {
+export function parseRoute(
+  hash = window.location.hash,
+  pathname = window.location.pathname,
+  hostname = typeof window !== 'undefined' ? window.location.hostname : '',
+) {
   const exportDownload = parseExportDownload(hash)
   if (exportDownload) return exportDownload
 
   const publicView = parsePublicAppHash(hash)
   if (publicView) return publicView
+
+  const legalView = resolveMarketingLegalView(pathname, hash, hostname)
+  if (legalView) return publicShellRoute(legalView)
 
   const openExport = wantsExport(hash)
   const [, view, id] = hashPath(hash).match(/^#\/([a-z]+)\/([^/]+)$/) || []
@@ -158,7 +170,7 @@ export function parseRoute(hash = window.location.hash, pathname = window.locati
     }
   }
 
-  const clientDomain = parseSurveyHost(window.location.hostname)
+  const clientDomain = parseSurveyHost(hostname)
   const embedSlug = clientDomain ? embedPathSlug(pathname) : null
   if (embedSlug) {
     return {

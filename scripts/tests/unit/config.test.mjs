@@ -225,6 +225,9 @@ test('nginx and Caddy ship browser security headers', () => {
   assert.match(nginx, /default-src 'self'/)
   assert.match(nginx, /frame-ancestors 'none'/)
   assert.match(nginx, /location \^~ \/embed\//)
+  for (const segment of ['privacy', 'terms']) {
+    assert.match(nginx, new RegExp(`location = /${segment}`))
+  }
   assert.doesNotMatch(nginx, /X-Frame-Options/)
 
   const caddy = readFileSync(resolve(__dirname, '../../../docker/caddy/Caddyfile'), 'utf8')
