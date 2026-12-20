@@ -1,7 +1,11 @@
 import { useCallback } from 'react'
 import { nav, navMarketingHome } from '@/utils/routing/appRoute'
 import { isMarketingHomeRoute, scrollToMarketingTarget } from './scrollToSection'
-import { isMarketingSiteHost, queueMarketingScroll } from '@shared/urls/siteHosts.js'
+import {
+  isMarketingSiteHost,
+  marketingLegalPathSegment,
+  queueMarketingScroll,
+} from '@shared/urls/siteHosts.js'
 
 /** Header/footer nav from marketing home or legal pages (e.g. /privacy). */
 export function useMarketingShellNav() {
@@ -24,7 +28,12 @@ export function useMarketingShellNav() {
     }
 
     if (!isMarketingHomeRoute()) {
-      queueMarketingScroll(hash.replace(/^#/, ''))
+      const sectionId = hash.replace(/^#/, '')
+      queueMarketingScroll(sectionId)
+      if (marketingLegalPathSegment(window.location.pathname)) {
+        window.location.assign(`${window.location.origin}/#/home`)
+        return
+      }
       navMarketingHome()
       return
     }

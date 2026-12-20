@@ -17,12 +17,16 @@ export const MARKETING_LEGAL_PATHS = Object.freeze(['privacy', 'terms'])
  * Marketing/legal SPA view from pathname when hash is empty or dashboard root.
  * Returns 'privacy' | 'terms' or null (e.g. surveys.* hosts keep path for public surveys).
  */
+export function marketingLegalPathSegment(pathname = '') {
+  const segment = String(pathname).replace(/^\//, '').split('/').filter(Boolean)[0]
+  return MARKETING_LEGAL_PATHS.includes(segment) ? segment : null
+}
+
 export function resolveMarketingLegalView(pathname = '', hash = '', hostname = '') {
   if (!isMarketingSiteHost(hostname) && !isAppSiteHost(hostname)) return null
   const hashRoute = String(hash).split('?')[0]
   if (hashRoute && hashRoute !== '#/' && hashRoute !== '#') return null
-  const segment = String(pathname).replace(/^\//, '').split('/').filter(Boolean)[0]
-  return MARKETING_LEGAL_PATHS.includes(segment) ? segment : null
+  return marketingLegalPathSegment(pathname)
 }
 
 /** App-host views opened from emailed one-time links (#/<view>?token=…). */

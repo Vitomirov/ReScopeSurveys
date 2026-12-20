@@ -1,8 +1,14 @@
+import { MARKETING_LEGAL_PATHS, marketingLegalPathSegment } from '@shared/urls/siteHosts.js'
+
 const DEFAULT_OFFSET = 76
 
 /** True when the SPA hash is the public marketing home route. */
 export function isMarketingHomeRoute() {
+  if (typeof window === 'undefined') return true
+  if (marketingLegalPathSegment(window.location.pathname)) return false
   const routeHash = window.location.hash.replace(/\?.*/, '')
+  const hashView = routeHash.match(/^#\/([^/?]+)$/)?.[1]
+  if (hashView && MARKETING_LEGAL_PATHS.includes(hashView)) return false
   return routeHash === '#/home' || routeHash === '#/' || routeHash === ''
 }
 
