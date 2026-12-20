@@ -3,6 +3,8 @@
 // survives a refresh and browser back/forward works.
 //   #/                dashboard (signed in) or marketing home (signed out, marketing host)
 //   #/home            marketing site (marketing host)
+//   #/privacy         privacy policy (marketing host or unified dev)
+//   #/terms           terms of service (marketing host or unified dev)
 //   #/login           sign in (app host in production)
 //   #/signup?plan=starter   create org (app host in production)
 //   #/forgot-password             request a reset link
@@ -43,7 +45,10 @@ const DASHBOARD = {
   exportId: null,
 }
 const VIEWS     = ['builder', 'preview', 'take', 'embed']
-const PUBLIC_APP_VIEWS = ['home', 'login', 'signup', ...ACCOUNT_LINK_VIEWS]
+/** Public marketing/legal views available without sign-in (including on app host in split production). */
+export const MARKETING_SHELL_VIEWS = ['privacy', 'terms']
+
+const PUBLIC_APP_VIEWS = ['home', 'privacy', 'terms', 'login', 'signup', ...ACCOUNT_LINK_VIEWS]
 const APP_ONLY_VIEWS = ['login', 'signup', 'dashboard', 'builder', 'preview', 'export-download', ...ACCOUNT_LINK_VIEWS]
 const PUBLIC_APP_HASH = new RegExp(`^#\\/(${PUBLIC_APP_VIEWS.join('|')})$`)
 

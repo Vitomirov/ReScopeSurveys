@@ -33,6 +33,8 @@ export function prefetchForRoute({ session, publicSurveyId } = {}) {
     return
   }
   prefetchModule(() => import('@/website/MarketingPage.jsx'))
+  prefetchModule(() => import('@/website/PrivacyPage.jsx'))
+  prefetchModule(() => import('@/website/TermsPage.jsx'))
   prefetchModule(() => import('@/components/auth/pages/LoginPage.jsx'))
 }
 

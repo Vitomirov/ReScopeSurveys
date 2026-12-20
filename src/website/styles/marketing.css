@@ -1709,6 +1709,226 @@
   border: 0;
 }
 
+/* ─── Legal pages (privacy, terms) ─── */
+.mkt-site .mkt-main--legal {
+  padding-top: calc(var(--mkt-header-h) + 1rem);
+  padding-bottom: var(--mkt-section-y);
+}
+
+@media (min-width: 640px) {
+  .mkt-site .mkt-main--legal {
+    padding-top: calc(var(--mkt-header-h) + 1.5rem);
+  }
+}
+
+@media (min-width: 1024px) {
+  .mkt-site .mkt-main--legal {
+    padding-top: calc(var(--mkt-header-h) + 2rem);
+  }
+}
+
+/* Same width as marketing shell (1200px); prose + tables use full content area */
+.mkt-site .mkt-legal.wrap {
+  max-width: var(--mkt-maxw);
+}
+
+.mkt-site .mkt-legal__markdown {
+  max-width: none;
+}
+
+.mkt-site .mkt-legal__title {
+  font-family: var(--mkt-font-serif);
+  font-size: clamp(1.625rem, 2.5vw + 1rem, 2.375rem);
+  font-weight: 600;
+  color: var(--mkt-brand-night);
+  margin: 0 0 1.25rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.mkt-site .mkt-legal__markdown h2 {
+  font-family: var(--mkt-font-serif);
+  font-size: clamp(1.125rem, 1.5vw + 0.85rem, 1.375rem);
+  font-weight: 600;
+  color: var(--mkt-brand-deep);
+  margin: 2.25rem 0 0.875rem;
+  line-height: 1.35;
+  scroll-margin-top: var(--mkt-scroll-pad);
+}
+
+.mkt-site .mkt-legal__markdown h3 {
+  font-size: clamp(1rem, 1vw + 0.85rem, 1.125rem);
+  font-weight: 600;
+  color: var(--mkt-brand-deep);
+  margin: 1.5rem 0 0.625rem;
+  scroll-margin-top: var(--mkt-scroll-pad);
+}
+
+.mkt-site .mkt-legal__markdown h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.mkt-site .mkt-legal__section-title {
+  font-family: var(--mkt-font-serif);
+  font-size: clamp(1.0625rem, 1.25vw + 0.9rem, 1.3125rem);
+  font-weight: 600;
+  color: var(--mkt-brand-deep);
+  margin: 2.25rem 0 0.75rem;
+  line-height: 1.35;
+}
+
+.mkt-site .mkt-legal__section-title--sub {
+  font-family: var(--mkt-font-sans);
+  font-size: clamp(1rem, 0.75vw + 0.88rem, 1.125rem);
+  margin-top: 1.5rem;
+}
+
+.mkt-site .mkt-legal__section-title--minor {
+  font-family: var(--mkt-font-sans);
+  font-size: clamp(0.9875rem, 0.5vw + 0.9rem, 1.0625rem);
+  margin-top: 1.25rem;
+  color: var(--mkt-ink);
+}
+
+.mkt-site .mkt-legal__markdown p,
+.mkt-site .mkt-legal__markdown li {
+  font-size: clamp(0.9375rem, 0.35vw + 0.85rem, 1.0625rem);
+  line-height: 1.68;
+  color: var(--mkt-ink-soft);
+}
+
+.mkt-site .mkt-legal__markdown p {
+  margin: 0 0 1rem;
+}
+
+.mkt-site .mkt-legal__markdown p.mkt-legal__section-title strong,
+.mkt-site .mkt-legal__markdown p.mkt-legal__section-title--sub strong,
+.mkt-site .mkt-legal__markdown p.mkt-legal__section-title--minor strong {
+  font-weight: inherit;
+  color: inherit;
+}
+
+.mkt-site .mkt-legal__markdown ul,
+.mkt-site .mkt-legal__markdown ol {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+@media (min-width: 640px) {
+  .mkt-site .mkt-legal__markdown ul,
+  .mkt-site .mkt-legal__markdown ol {
+    padding-left: 1.5rem;
+  }
+}
+
+.mkt-site .mkt-legal__markdown li {
+  margin-bottom: 0.4rem;
+}
+
+.mkt-site .mkt-legal__markdown a {
+  color: var(--mkt-brand);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+}
+
+.mkt-site .mkt-legal__markdown a:hover {
+  color: var(--mkt-brand-deep);
+}
+
+.mkt-site .mkt-legal__hr {
+  border: 0;
+  border-top: 1px solid var(--mkt-line);
+  margin: 2rem 0;
+}
+
+.mkt-site .mkt-legal__quote {
+  margin: 1rem 0 1.25rem;
+  padding: 0.875rem 1rem;
+  border-left: 3px solid var(--mkt-brand);
+  background: var(--mkt-brand-tint);
+  border-radius: 0 var(--mkt-radius-s) var(--mkt-radius-s) 0;
+}
+
+.mkt-site .mkt-legal__quote p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.mkt-site .mkt-legal__quote p + p {
+  margin-top: 0.5rem;
+}
+
+.mkt-site .mkt-legal__disclaimer {
+  margin-bottom: 1.5rem;
+  border-left-color: var(--mkt-cta);
+  background: rgba(232, 163, 61, 0.12);
+}
+
+.mkt-site .mkt-legal__disclaimer p {
+  color: var(--mkt-ink);
+  font-size: clamp(0.9rem, 0.35vw + 0.82rem, 1rem);
+  line-height: 1.62;
+}
+
+.mkt-site .mkt-legal__table-wrap {
+  overflow-x: auto;
+  margin: 0 0 1.25rem;
+  margin-inline: calc(-1 * var(--mkt-gutter));
+  padding-inline: var(--mkt-gutter);
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (min-width: 1024px) {
+  .mkt-site .mkt-legal__table-wrap {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+.mkt-site .mkt-legal__table-wrap:focus-within {
+  outline: 2px solid var(--mkt-brand-light);
+  outline-offset: 2px;
+  border-radius: var(--mkt-radius-s);
+}
+
+.mkt-site .mkt-legal__table {
+  width: 100%;
+  min-width: min(100%, 42rem);
+  border-collapse: collapse;
+  font-size: clamp(0.8125rem, 0.25vw + 0.75rem, 0.9375rem);
+  line-height: 1.5;
+}
+
+@media (min-width: 1024px) {
+  .mkt-site .mkt-legal__table {
+    min-width: 0;
+  }
+}
+
+.mkt-site .mkt-legal__table td {
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--mkt-line);
+  vertical-align: top;
+  color: var(--mkt-ink-soft);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+@media (min-width: 640px) {
+  .mkt-site .mkt-legal__table td {
+    padding: 0.625rem 0.875rem;
+  }
+}
+
+.mkt-site .mkt-legal__table tbody tr:first-child td {
+  background: var(--mkt-brand-tint);
+  font-weight: 600;
+  color: var(--mkt-ink);
+}
+
 /* ─── Final CTA — full-bleed brand band ─── */
 .mkt-site .cta-final {
   width: 100%;

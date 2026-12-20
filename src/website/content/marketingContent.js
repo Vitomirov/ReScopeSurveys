@@ -181,6 +181,20 @@ export const MARKETING_TRUST = {
   ],
 }
 
+/** Privacy policy — in-app route on marketing host; canonical URL matches docs/PRIVACY_POLICY.md */
+export const MARKETING_PRIVACY = {
+  label: 'Privacy Policy',
+  routeHash: '#/privacy',
+  canonicalUrl: 'https://www.rescopesurveys.com/privacy',
+}
+
+/** Terms of service — in-app route on marketing host; canonical URL matches docs/TERMS_OF_SERVICE.md */
+export const MARKETING_TERMS = {
+  label: 'Terms of Service',
+  routeHash: '#/terms',
+  canonicalUrl: 'https://www.rescopesurveys.com/terms',
+}
+
 export const MARKETING_FINAL_CTA = {
   id: 'trial',
   title: 'Get your first screener live this week.',
@@ -196,7 +210,7 @@ export const MARKETING_FOOTER = {
   id: 'contact',
   line1: 'Rescope Surveys • Operated by Imperator Consulting',
   links: [
-    { label: 'Privacy Policy', href: 'https://rescopesurveys.com/privacy' },
-    { label: 'Terms of Service', href: 'https://rescopesurveys.com/terms' },
+    { label: MARKETING_PRIVACY.label, href: MARKETING_PRIVACY.routeHash },
+    { label: MARKETING_TERMS.label, href: MARKETING_TERMS.routeHash },
   ],
 }
