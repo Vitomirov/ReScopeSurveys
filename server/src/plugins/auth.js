@@ -23,6 +23,7 @@ const PUBLIC_EXACT = new Set([
   '/api/oauth/authorize',
   '/api/oauth/token',
   '/api/oauth/org-surveys',
+  '/api/oauth/end-session',
 ])
 const PUBLIC_PREFIXES = ['/api/public/', '/api/internal/', '/api/integrations/']
 
