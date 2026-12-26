@@ -169,6 +169,7 @@ Store `POSTGRES_PASSWORD` securely off the server. Changing it in `.env` later d
 | `SMTP_URL` | Outbound mail for invites, email confirmation, and password reset (`smtps://user:pass@host:465`). **Required** — the API refuses to start in production without it |
 | `EMAIL_FROM` | Sender shown to recipients (default `Rescope Surveys <no-reply@rescopesurveys.com>`); the domain must be allowed to send via your SMTP provider (SPF/DKIM) |
 | `APP_URL` | Base URL embedded in emailed links (default `https://app.rescopesurveys.com`) |
+| `PANEL_APP_URL` | Panel origin the API calls for combined export (default `https://panel.rescopesurveys.com`) |
 | `DOCKERHUB_USER` | Docker Hub account |
 | `IMAGE_TAG` | Deployed version (e.g. `v0.1.0`) |
 | `WEB_HOST_PORT` | Bare port number (`8080`); must match Caddyfile |

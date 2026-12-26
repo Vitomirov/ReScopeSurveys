@@ -81,6 +81,7 @@ APP_URL=https://app.rescopesurveys.com
 PANEL_OAUTH_CLIENT_ID=rescope-panel
 PANEL_OAUTH_CLIENT_SECRET=${panel_oauth_secret}
 PANEL_OAUTH_REDIRECT_URI=https://panel.rescopesurveys.com/api/auth/builder/callback
+PANEL_APP_URL=https://panel.rescopesurveys.com
 
 DOCKERHUB_USER=${dockerhub_user}
 IMAGE_TAG=${image_tag}
