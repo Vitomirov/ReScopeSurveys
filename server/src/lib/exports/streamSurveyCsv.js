@@ -2,7 +2,6 @@
  * Paginated CSV stream for a frozen export window (cheap RAM).
  */
 import { Readable } from 'node:stream'
-import { collectPanelParamKeys } from '../../../../shared/panel/panelRedirect.js'
 import {
   buildCsvParts,
   responseToRow,
@@ -25,28 +24,6 @@ function buildWhere({ organizationId, surveyId, windowFrom, windowTo, statuses }
   return where
 }
 
-async function discoverPanelKeys(prisma, where) {
-  const entries = []
-  let skip = 0
-  for (;;) {
-    const rows = await prisma.response.findMany({
-      where,
-      orderBy: { timestamp: 'asc' },
-      skip,
-      take: PAGE_SIZE,
-      select: { payload: true },
-    })
-    if (!rows.length) break
-    for (const row of rows) {
-      const payload = row.payload && typeof row.payload === 'object' ? row.payload : {}
-      entries.push({ panelParams: payload.panelParams })
-    }
-    skip += rows.length
-    if (rows.length < PAGE_SIZE) break
-  }
-  return collectPanelParamKeys(entries)
-}
-
 async function* iterateSurveyCsvChunks(prisma, {
   organizationId,
   surveyId,
@@ -59,8 +36,7 @@ async function* iterateSurveyCsvChunks(prisma, {
   const where = buildWhere({
     organizationId, surveyId, windowFrom, windowTo, statuses,
   })
-  const panelKeys = await discoverPanelKeys(prisma, where)
-  const { questions, fpCols, headers } = buildCsvParts(surveyItems, survey, panelKeys)
+  const { questions, fpCols, passKeys, headers } = buildCsvParts(surveyItems, survey, {})
   yield rowsToCSV([headers])
 
   let skip = 0
@@ -75,7 +51,7 @@ async function* iterateSurveyCsvChunks(prisma, {
     if (!rows.length) break
 
     const lines = rowsToCSVLines(
-      rows.map(row => responseToRow(rowToEntry(row), rowIndex++, questions, fpCols, panelKeys)),
+      rows.map(row => responseToRow(rowToEntry(row), rowIndex++, questions, fpCols, passKeys)),
     )
     yield `\r\n${lines}`
 

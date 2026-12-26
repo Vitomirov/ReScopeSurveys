@@ -16,8 +16,10 @@ import {
 } from '@/api/survey/responses'
 import {
   fetchLastExport, recordExportApi, emailSinceLastExport, emailExportResultMessage,
-  fetchExportCapabilities,
+  fetchExportCapabilities, fetchPanelExportPanels, downloadCombinedExportCsv,
 } from '@/api/survey/exports'
+import { EXPORT_COPY } from '@/constants/export/exportCopy.js'
+import { MAX_COMBINED_EXPORT_ROWS } from '@shared/exports/combinedExport.js'
 import { generateCSV, generateCSVFromApiPages, downloadCSV } from '@/utils/csvExport'
 import { formatAnswer } from '@shared/csv/formatAnswer.js'
 import {
@@ -27,7 +29,6 @@ import {
   toStoredAutoExport,
   userHasExportEmail,
 } from '@shared/exports/autoExport.js'
-import { EXPORT_COPY } from '@/constants/export/exportCopy.js'
 import { EXPORT_STATUSES } from '@shared/exports/exportFilters.js'
 import { browserExportTimeZone } from '@shared/exports/exportTimeZone.js'
 import { csvFilename } from '@shared/csv/csvFilename.js'
@@ -899,6 +900,12 @@ export function ExportManager({
   const [planCustomAutoExport, setPlanCustomAutoExport] = useState(false)
   const [exportMembers, setExportMembers] = useState([])
   const [exportMembersLoading, setExportMembersLoading] = useState(useApi)
+  const [panelCombinedExport, setPanelCombinedExport] = useState(false)
+  const [includePanelData, setIncludePanelData] = useState(false)
+  const [includePassThroughUrlParams, setIncludePassThroughUrlParams] = useState(false)
+  const [panelOptions, setPanelOptions] = useState([])
+  const [selectedPanelId, setSelectedPanelId] = useState('')
+  const [panelsLoading, setPanelsLoading] = useState(false)
 
   const autoExport = useMemo(
     () => normalizeAutoExport(survey?.settings?.autoExport),
@@ -938,11 +945,13 @@ export function ExportManager({
         setPlanEmailExport(Boolean(data?.emailExport))
         setPlanCustomAutoExport(Boolean(data?.customAutoExport))
         setExportMembers(Array.isArray(data?.members) ? data.members : [])
+        setPanelCombinedExport(Boolean(data?.panelCombinedExport))
       })
       .catch(() => {
         setPlanEmailExport(false)
         setPlanCustomAutoExport(false)
         setExportMembers([])
+        setPanelCombinedExport(false)
       })
       .finally(() => setExportMembersLoading(false))
   }, [])
@@ -984,20 +993,84 @@ export function ExportManager({
   }, [useApi, planEmailExport, planCustomAutoExport, autoExport, handleAutoExportChange])
 
   const emailExportEnabled = useApi && planEmailExport
+  const panelCombinedEnabled = useApi && panelCombinedExport
   const filterSummary = useMemo(() => buildFilterSummary(filters), [filters])
+
+  const combinedExportBlocked = includePanelData && filtered.length > MAX_COMBINED_EXPORT_ROWS
+
+  useEffect(() => {
+    if (!panelCombinedEnabled || !includePanelData || !surveyId) return
+    setPanelsLoading(true)
+    fetchPanelExportPanels(surveyId)
+      .then((data) => {
+        const panels = Array.isArray(data?.panels) ? data.panels : []
+        setPanelOptions(panels)
+        setSelectedPanelId((prev) => (prev && panels.some((p) => p.id === prev) ? prev : panels[0]?.id || ''))
+      })
+      .catch(() => {
+        setPanelOptions([])
+        setSelectedPanelId('')
+        toast({ message: 'Could not load panels for combined export.', type: 'error' })
+      })
+      .finally(() => setPanelsLoading(false))
+  }, [panelCombinedEnabled, includePanelData, surveyId, toast])
 
   const handleExport = useCallback(async () => {
     if (!filtered.length) return
+    if (includePanelData && panelCombinedEnabled) {
+      if (combinedExportBlocked) {
+        toast({ message: EXPORT_COPY.panelCombinedCap(MAX_COMBINED_EXPORT_ROWS), type: 'error' })
+        return
+      }
+      if (!selectedPanelId) {
+        toast({ message: EXPORT_COPY.panelCombinedNeedPanel, type: 'error' })
+        return
+      }
+    }
     setIsExporting(true)
     try {
+      const manualFilters = {
+        statuses: filters.statuses,
+        dateFrom: filters.dateFrom || null,
+        dateTo: filters.dateTo || null,
+        sinceLastExport: filters.sinceLastExport || null,
+        filterDescription: filterSummary,
+      }
+      if (useApi && includePanelData && panelCombinedEnabled) {
+        const responseIds = filtered.map((r) => r.id).filter(Boolean)
+        const { blob, filename } = await downloadCombinedExportCsv(surveyId, {
+          panelId: selectedPanelId,
+          responseIds,
+          includePassThrough: includePassThroughUrlParams,
+          filters: {
+            statuses: filters.statuses,
+            dateFrom: filters.dateFrom || null,
+            dateTo: filters.dateTo || null,
+            sinceLastExport: filters.sinceLastExport || null,
+          },
+        })
+        downloadCSV(blob, filename)
+        const ts = new Date().toISOString()
+        recordExport(surveyId, {
+          id: newResponseId(),
+          timestamp: ts,
+          rowCount: filtered.length,
+          filterDescription: `${filterSummary} · Panel combined`,
+        })
+        refresh()
+        return
+      }
+
+      const csvOptions = { includePassThrough: includePassThroughUrlParams }
       const csv = useApi
         ? await generateCSVFromApiPages(
             items,
             survey,
             filters,
             (page) => fetchResponsesPage(surveyId, page, 200),
+            csvOptions,
           )
-        : generateCSV(items, filtered, survey)
+        : generateCSV(items, filtered, survey, csvOptions)
       const ts  = new Date().toISOString()
       const filename = csvFilename(survey?.title, ts)
       downloadCSV(csv, filename)
@@ -1012,23 +1085,23 @@ export function ExportManager({
         try {
           await recordExportApi(surveyId, {
             rowCount: filtered.length,
-            filters: {
-              statuses: filters.statuses,
-              dateFrom: filters.dateFrom || null,
-              dateTo: filters.dateTo || null,
-              sinceLastExport: filters.sinceLastExport || null,
-              filterDescription: filterSummary,
-            },
+            filters: manualFilters,
           })
         } catch (err) {
           console.error('Failed to record export on server', err)
         }
       }
       refresh()
+    } catch (err) {
+      toast({ message: err.message || 'Export failed', type: 'error' })
     } finally {
       setIsExporting(false)
     }
-  }, [filtered, items, survey, surveyId, filters, filterSummary, useApi])
+  }, [
+    filtered, items, survey, surveyId, filters, filterSummary, useApi,
+    includePanelData, includePassThroughUrlParams, panelCombinedEnabled, combinedExportBlocked,
+    selectedPanelId, toast,
+  ])
 
   const emailExportAction = useMemo(
     () => describeEmailExportAction(filters),
@@ -1139,6 +1212,67 @@ export function ExportManager({
                 lastExport={lastExport}
                 showActiveChips
               />
+              <label className="mt-4 flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={includePassThroughUrlParams}
+                  onChange={(e) => setIncludePassThroughUrlParams(e.target.checked)}
+                />
+                <span className="text-xs text-ink-600">{EXPORT_COPY.includePassThroughUrlParams}</span>
+              </label>
+              {panelCombinedEnabled && (
+                <div className="mt-4 space-y-3 rounded-xl border border-ink-100 bg-ink-50/60 px-3 py-3">
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={includePanelData}
+                      onChange={(e) => setIncludePanelData(e.target.checked)}
+                    />
+                    <span>
+                      <span className="text-sm font-semibold text-ink-800">Include Panel data</span>
+                      <p className="text-xs text-ink-500 mt-0.5">{EXPORT_COPY.panelCombinedIntro}</p>
+                    </span>
+                  </label>
+                  {includePanelData && (
+                    <>
+                      <p className="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-2">
+                        {EXPORT_COPY.panelCombinedPersonalData}
+                      </p>
+                      <div>
+                        <label className="text-xs font-semibold text-ink-600" htmlFor="combined-export-panel">
+                          {EXPORT_COPY.panelCombinedSelectPanel}
+                        </label>
+                        {panelsLoading ? (
+                          <p className="text-xs text-ink-400 mt-1">{EXPORT_COPY.panelCombinedLoadingPanels}</p>
+                        ) : (
+                          <select
+                            id="combined-export-panel"
+                            className="mt-1 w-full text-sm border border-ink-200 rounded-lg px-2.5 py-2 bg-white"
+                            value={selectedPanelId}
+                            onChange={(e) => setSelectedPanelId(e.target.value)}
+                            disabled={!panelOptions.length}
+                          >
+                            {panelOptions.length === 0 ? (
+                              <option value="">No panels available</option>
+                            ) : (
+                              panelOptions.map((p) => (
+                                <option key={p.id} value={p.id}>{p.name}</option>
+                              ))
+                            )}
+                          </select>
+                        )}
+                      </div>
+                      {combinedExportBlocked && (
+                        <p className="text-xs text-rose-700 font-medium">
+                          {EXPORT_COPY.panelCombinedCap(MAX_COMBINED_EXPORT_ROWS)}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
             </ExportSectionCard>
 
             {emailExportEnabled && (
@@ -1266,12 +1400,24 @@ export function ExportManager({
               <button
                 type="button"
                 onClick={handleExport}
-                disabled={!filtered.length || isExporting || isEmailing}
+                disabled={
+                  !filtered.length
+                  || isExporting
+                  || isEmailing
+                  || (includePanelData && panelCombinedEnabled && combinedExportBlocked)
+                }
                 className="flex w-full max-w-xs items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-all sm:w-auto"
               >
                 {isExporting
                   ? <><Loader2 size={15} className="animate-spin" /> Generating…</>
-                  : <><Download size={15} /> Download CSV</>
+                  : (
+                    <>
+                      <Download size={15} />
+                      {includePanelData && panelCombinedEnabled
+                        ? EXPORT_COPY.panelCombinedDownload
+                        : 'Download CSV'}
+                    </>
+                  )
                 }
               </button>
             </div>
