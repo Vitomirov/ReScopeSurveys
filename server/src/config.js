@@ -242,5 +242,6 @@ export function loadConfig(env = process.env) {
       clientSecret: String(env.PANEL_OAUTH_CLIENT_SECRET || '').trim(),
       redirectUri: String(env.PANEL_OAUTH_REDIRECT_URI || '').trim(),
     },
+    panelAppUrl: String(env.PANEL_APP_URL || env.VITE_PANEL_URL || '').trim(),
   }
 }

@@ -67,6 +67,7 @@ services:
       PANEL_OAUTH_CLIENT_ID: ${PANEL_OAUTH_CLIENT_ID:-rescope-panel}
       PANEL_OAUTH_CLIENT_SECRET: ${PANEL_OAUTH_CLIENT_SECRET:?Set PANEL_OAUTH_CLIENT_SECRET}
       PANEL_OAUTH_REDIRECT_URI: ${PANEL_OAUTH_REDIRECT_URI:-https://panel.rescopesurveys.com/api/auth/builder/callback}
+      PANEL_APP_URL: ${PANEL_APP_URL:-https://panel.rescopesurveys.com}
       SEED_DEFAULT_ACCOUNTS: 'false'
       RUN_PLATFORM_LIST_MIGRATION: 'false'
       REQUIRE_STRONG_JWT: 'true'

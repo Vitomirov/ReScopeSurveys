@@ -9,15 +9,15 @@ import {
 import { sampleValue, fpSampleValue } from './sampleValue'
 import { applyFilters } from '../data/responseStore.js'
 
-export function generateCSV(surveyItems, responsesArray, survey = null) {
-  return generateCSVShared(surveyItems, responsesArray, survey)
+export function generateCSV(surveyItems, responsesArray, survey = null, options = {}) {
+  return generateCSVShared(surveyItems, responsesArray, survey, options)
 }
 
 /**
  * Paginate API responses, apply filters per page, and build CSV without
  * holding the full response set in memory.
  */
-export async function generateCSVFromApiPages(surveyItems, survey, filters, fetchPage) {
+export async function generateCSVFromApiPages(surveyItems, survey, filters, fetchPage, options = {}) {
   let page = 1
   let total = Infinity
   let fetched = 0
@@ -33,13 +33,17 @@ export async function generateCSVFromApiPages(surveyItems, survey, filters, fetc
     page++
   }
 
-  const panelKeys = collectPanelParamKeys(allForKeys)
-  const { questions, fpCols, headers } = buildCsvParts(surveyItems, survey, panelKeys)
+  const includePassThrough = Boolean(options.includePassThrough)
+  const panelKeys = includePassThrough ? collectPanelParamKeys(allForKeys) : []
+  const { questions, fpCols, passKeys, headers } = buildCsvParts(surveyItems, survey, {
+    panelKeys,
+    includePassThrough,
+  })
   let csv = rowsToCSV([headers])
   let rowIndex = 0
   for (const entry of allForKeys) {
     const lines = rowsToCSVLines([
-      responseToRow(entry, rowIndex++, questions, fpCols, panelKeys),
+      responseToRow(entry, rowIndex++, questions, fpCols, passKeys),
     ])
     csv += `\r\n${lines}`
   }
@@ -48,7 +52,7 @@ export async function generateCSVFromApiPages(surveyItems, survey, filters, fetc
 
 /** Generate a template CSV (header row + one annotated example row). */
 export function generateTemplateCSV(surveyItems, survey = null) {
-  const { questions, fpCols, headers } = buildCsvParts(surveyItems, survey)
+  const { questions, fpCols, headers } = buildCsvParts(surveyItems, survey, {})
 
   const sampleRow = [
     'R001',

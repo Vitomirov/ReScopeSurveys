@@ -4,7 +4,9 @@
  * Disabled unless PANEL_OAUTH_CLIENT_ID, SECRET, and REDIRECT_URI are set.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { ACCESS_COOKIE } from '../lib/auth/cookies.js'
+import { marketingSiteOrigin } from '../../../shared/urls/siteHosts.js'
+import { ACCESS_COOKIE, clearAuthCookies, readRefreshToken } from '../lib/auth/cookies.js'
+import { revokeRefreshToken } from '../lib/auth/refreshTokens.js'
 import { assertPanelAllowed, isPanelActiveForUser } from '../lib/auth/productAccess.js'
 import { hashToken } from '../lib/auth/refreshTokens.js'
 import { loadOrgPlanContext } from '../lib/branding/brandEnforcement.js'
@@ -160,6 +162,7 @@ export async function registerPanelOauthRoutes(app) {
         email: true,
         name: true,
         username: true,
+        avatarUrl: true,
         organizationId: true,
         role: true,
         canUsePanel: true,
@@ -177,6 +180,7 @@ export async function registerPanelOauthRoutes(app) {
       email: user.email,
       name: user.name || user.username || user.email,
       organizationId: user.organizationId,
+      avatarUrl: user.avatarUrl || null,
     }
   })
 
@@ -212,5 +216,14 @@ export async function registerPanelOauthRoutes(app) {
       isDev: app.config.isDev,
     })
     return { surveys }
+  })
+
+  // Browser redirect from the panel after logout — clears app cookies, lands on marketing home.
+  app.get('/api/oauth/end-session', async (request, reply) => {
+    const raw = readRefreshToken(request)
+    if (raw) await revokeRefreshToken(app.prisma, raw)
+    clearAuthCookies(reply)
+    const target = `${marketingSiteOrigin()}#/home`
+    return reply.redirect(target)
   })
 }

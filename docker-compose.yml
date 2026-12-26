@@ -70,6 +70,7 @@ services:
       PANEL_OAUTH_CLIENT_ID: ${PANEL_OAUTH_CLIENT_ID:-rescope-panel-local}
       PANEL_OAUTH_CLIENT_SECRET: ${PANEL_OAUTH_CLIENT_SECRET:-panel-local-oauth-secret-not-for-production-use}
       PANEL_OAUTH_REDIRECT_URI: ${PANEL_OAUTH_REDIRECT_URI:-http://localhost:3010/api/auth/builder/callback}
+      PANEL_APP_URL: ${PANEL_APP_URL:-http://localhost:3010}
       SEED_DEFAULT_ACCOUNTS: ${SEED_DEFAULT_ACCOUNTS:-true}
       RUN_PLATFORM_LIST_MIGRATION: ${RUN_PLATFORM_LIST_MIGRATION:-true}
       REQUIRE_STRONG_JWT: ${REQUIRE_STRONG_JWT:-false}
